@@ -1,0 +1,98 @@
+"""Application settings loaded from environment variables (12-factor style)."""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+INSECURE_DEFAULT_SECRET = "dev-only-insecure-secret-change-me-0123456789"  # noqa: S105  # nosec B105
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore", case_sensitive=False)
+
+    project_name: str = "Sentinels API"
+    app_env: Literal["development", "test", "production"] = "development"
+    log_level: str = "INFO"
+    log_json: bool = True
+
+    database_url: str = "postgresql+psycopg://sentinels:sentinels@localhost:5432/sentinels"
+
+    # Auth
+    secret_key: str = INSECURE_DEFAULT_SECRET
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    access_token_expire_minutes: int = Field(default=30, ge=1, le=24 * 60)
+    jwt_issuer: str = "sentinels"
+    jwt_audience: str = "sentinels-console"
+
+    # CORS / frontend
+    # NoDecode: accept a plain comma-separated env value (CORS_ORIGINS=a,b) instead of requiring JSON.
+    cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+
+    # LLM
+    llm_provider: Literal["auto", "mock", "groq"] = "auto"
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    llm_timeout_seconds: float = 30.0
+    llm_max_retries: int = Field(default=2, ge=0, le=5)
+
+    # Orchestration
+    agent_max_workers: int = Field(default=4, ge=1, le=16)
+    pipeline_sync: bool = False  # run the pipeline inline (tests / debugging)
+
+    # Security layer
+    rate_limit_ip_per_minute: int = Field(default=30, ge=1)
+    rate_limit_user_per_minute: int = Field(default=10, ge=1)
+    rate_limit_login_per_minute: int = Field(default=10, ge=1)
+    injection_block_threshold: float = Field(default=0.5, gt=0, le=1)
+    injection_classifier: str = ""  # optional "package.module:callable"
+    max_details_length: int = 8000
+
+    # Audit
+    audit_hmac_key: str = ""
+
+    # Execution guardrails
+    min_execution_confidence: float = Field(default=0.6, ge=0, le=1)
+
+    # Seeding
+    seed_demo_password: str = "Sentinels!Demo2026"  # noqa: S105
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            if value.strip().startswith("["):
+                return json.loads(value)
+            return [v.strip() for v in value.split(",") if v.strip()]
+        return value
+
+    @model_validator(mode="after")
+    def _production_guard(self) -> Settings:
+        if self.app_env == "production":
+            if self.secret_key == INSECURE_DEFAULT_SECRET or len(self.secret_key) < 32:
+                raise ValueError(
+                    "SECRET_KEY must be set to a random value of at least 32 characters in production"
+                )
+            if "*" in self.cors_origins:
+                raise ValueError("Wildcard CORS origins are not allowed in production")
+        return self
+
+    @property
+    def resolved_llm_provider(self) -> Literal["mock", "groq"]:
+        if self.llm_provider == "auto":
+            return "groq" if self.groq_api_key else "mock"
+        return self.llm_provider
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.database_url.startswith("sqlite")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

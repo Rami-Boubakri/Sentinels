@@ -1,0 +1,12 @@
+[
+  {"username": "admin", "full_name": "Platform Administrator", "role": "admin", "department_id": null},
+  {"username": "operator", "full_name": "Risk Operations Desk", "role": "operator", "department_id": null},
+  {"username": "auditor", "full_name": "Internal Audit", "role": "auditor", "department_id": null},
+  {"username": "risque", "full_name": "Risk Surveillance Analyst", "role": "department_worker", "department_id": "DIR_RISQUE"},
+  {"username": "ggei", "full_name": "GGEI Credit Analyst", "role": "department_worker", "department_id": "DIR_GGEI"},
+  {"username": "data", "full_name": "Data Analytics Analyst", "role": "department_worker", "department_id": "DIR_DATA"},
+  {"username": "sfax", "full_name": "Sfax Regional Officer", "role": "department_worker", "department_id": "DIR_SFAX"},
+  {"username": "alm", "full_name": "ALM Controller", "role": "department_worker", "department_id": "DIR_ALM"},
+  {"username": "garanties", "full_name": "Collateral Officer", "role": "department_worker", "department_id": "DIR_GARANTIES"},
+  {"username": "recouvrement", "full_name": "Recovery Officer", "role": "department_worker", "department_id": "DIR_RECOUVREMENT"}
+]

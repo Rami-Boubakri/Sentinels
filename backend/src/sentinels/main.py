@@ -1,0 +1,96 @@
+"""FastAPI application factory."""
+
+from __future__ import annotations
+
+import time
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+
+from sentinels import __version__
+from sentinels.api.v1 import audit, auth, dashboards, events, reports, security, stream, tickets
+from sentinels.config import get_settings
+from sentinels.logging import configure_logging, get_logger, request_id_var
+from sentinels.orchestrator import pipeline
+
+log = get_logger("sentinels.http")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    log.info("starting", extra={"env": settings.app_env, "llm_provider": settings.resolved_llm_provider})
+    yield
+    pipeline.shutdown()
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    configure_logging(settings.log_level, settings.log_json)
+    app = FastAPI(
+        title=settings.project_name,
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None if settings.app_env == "production" else "/docs",
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
+    )
+
+    @app.middleware("http")
+    async def request_context(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        incoming = request.headers.get("x-request-id", "")
+        rid = incoming if incoming.isalnum() and len(incoming) <= 64 else uuid.uuid4().hex
+        token = request_id_var.set(rid)
+        start = time.perf_counter()
+        try:
+            response = await call_next(request)
+        finally:
+            request_id_var.reset(token)
+        response.headers["X-Request-ID"] = rid
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-store"
+        if request.url.path != "/health":
+            request_id_var.set(rid)
+            log.info(
+                "request",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                    "duration_ms": round((time.perf_counter() - start) * 1000, 1),
+                },
+            )
+            request_id_var.set("-")
+        return response
+
+    @app.get("/health", tags=["Health"])
+    def health() -> dict[str, str]:
+        return {"status": "ok", "version": __version__, "llm_provider": settings.resolved_llm_provider}
+
+    prefix = "/api/v1"
+    app.include_router(auth.router, prefix=f"{prefix}/auth", tags=["Auth"])
+    app.include_router(events.router, prefix=f"{prefix}/events", tags=["Events"])
+    app.include_router(tickets.router, prefix=f"{prefix}/tickets", tags=["Tickets"])
+    app.include_router(reports.router, prefix=f"{prefix}/reports", tags=["Reports"])
+    app.include_router(dashboards.router, prefix=f"{prefix}/dashboards", tags=["Dashboards"])
+    app.include_router(stream.router, prefix=f"{prefix}/stream", tags=["Stream"])
+    app.include_router(audit.router, prefix=f"{prefix}/audit", tags=["Audit"])
+    app.include_router(security.router, prefix=f"{prefix}/security", tags=["Security"])
+    return app
+
+
+app = create_app()

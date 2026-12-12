@@ -43,11 +43,17 @@ yarn-error.log*
 *.docx
 *.xlsx
 
-# ---- Test / scratch / simulation files ----
-test_event.py
-test_scenarios.py
-simulate.py
-simulate_output.txt
+# ---- Test / scratch ----
+.venv/
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+playwright-report/
+test-results/
+.lighthouseci/
 *.tmp
 *.bak
 
@@ -58,4 +64,4 @@ CLAUDE.md
 # ---- Keep these (overrides above) ----
 !docs/
 !docs/**
-!.env.example
+!.env.examplefrontend/lighthouse-results/
