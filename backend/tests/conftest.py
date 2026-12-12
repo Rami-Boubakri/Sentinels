@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import os
 
-os.environ.setdefault(
-    "DATABASE_URL", "postgresql+psycopg://sentinels:sentinels@localhost:5432/sentinels_test"
+# Tests never reuse DATABASE_URL from the shell: they drop and recreate tables.
+os.environ["DATABASE_URL"] = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql+psycopg://sentinels:sentinels@localhost:5432/sentinels_test"
 )
+if not os.environ["DATABASE_URL"].rsplit("/", 1)[-1].endswith("_test"):
+    raise RuntimeError("Refusing to run tests against a database whose name does not end in _test")
 os.environ["PIPELINE_SYNC"] = "true"
 os.environ["LLM_PROVIDER"] = "mock"
 os.environ["LOG_JSON"] = "false"

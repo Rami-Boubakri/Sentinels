@@ -60,7 +60,9 @@ npm ci
 NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev
 ```
 
-Tests (need a `sentinels_test` database): `cd backend && uv run pytest --cov`.
+Tests use their own database (`TEST_DATABASE_URL`, default `sentinels_test`; they refuse any database whose name does not end in `_test`): `cd backend && uv run pytest --cov`.
+
+Smoke-test a running stack: `python3 scripts/docker_smoke.py`. Submit the five demo scenarios: `python3 scripts/demo_scenarios.py`.
 
 ## Architecture
 
@@ -80,17 +82,44 @@ Mapped to OWASP LLM Top 10, MITRE ATLAS and STRIDE in [docs/threat-model.md](doc
 
 ## Red-team metrics
 
-Signature layer only, 69 labelled samples (38 attacks incl. obfuscated, French and Tunisian variants; 31 benign banking events):
+Signature layer only, 77 labelled samples (39 attacks including obfuscated, French and Tunisian variants; 38 benign banking events including hard negatives):
 
 | Precision | Recall | FPR | F1 |
 |---|---|---|---|
-| 1.000 | 0.846 | 0.000 | 0.917 |
+| 1.000 | 0.949 | 0.000 | 0.974 |
 
-Full breakdown and limitations: [docs/redteam-results.md](docs/redteam-results.md). Reproduce with `cd backend && uv run python scripts/redteam_eval.py`.
+These numbers are in-sample: the second signature batch was written after reviewing the first run's misses (recall was 0.846). Full breakdown and limitations: [docs/redteam-results.md](docs/redteam-results.md). Reproduce with `cd backend && uv run python scripts/redteam_eval.py`.
+
+## UI quality
+
+Playwright end-to-end tests with axe-core (WCAG 2.0/2.1/2.2 A and AA) run in CI against the mock stack. All 8 pages pass with zero serious or critical violations in light and dark themes at 1440px and 390px. Lighthouse runs as an authenticated user flow (`frontend/scripts/lighthouse.mjs`, desktop, simulated throttling), and CI fails if accessibility, best practices or SEO drop below 90:
+
+| Page | Performance | Accessibility | Best practices | SEO* |
+|---|---|---|---|---|
+| /login | 86 | 100 | 100 | 100 |
+| /dashboard | 99 | 100 | 100 | 100 |
+| /tickets | 99 | 100 | 100 | 100 |
+| /submit | 98 | 100 | 100 | 100 |
+| /audit | 97 | 100 | 100 | 100 |
+| /security | 97 | 100 | 100 | 100 |
+
+*The console deliberately sends `robots: noindex, nofollow`, so the crawlability audit is skipped instead of being "fixed". With it included, SEO is 60.
+
+| Overview (light) | Ticket review (dark) |
+|---|---|
+| ![Overview](docs/screenshots/dashboard-desktop-light.png) | ![Ticket review](docs/screenshots/ticket-detail-desktop-dark.png) |
+| **Audit trail with chain verification** | **Security quarantine** |
+| ![Audit](docs/screenshots/audit-desktop-light.png) | ![Quarantine](docs/screenshots/security-desktop-dark.png) |
+
+<p><img src="docs/screenshots/tickets-mobile-light.png" alt="Tickets on mobile" width="240"> <img src="docs/screenshots/department-mobile-dark.png" alt="Department dashboard on mobile, dark" width="240"></p>
+
+All 32 screenshots (8 pages × light/dark × desktop/mobile) are in [docs/screenshots/](docs/screenshots/). To regenerate them: `SCREENSHOT_DIR=../docs/screenshots npx playwright test screenshots`.
 
 ## Project status
 
-Backend, console, Docker stack, CI and docs are in place. Playwright end-to-end tests with axe-core WCAG 2.2 AA scans live in `frontend/tests/e2e` (`npm run test:e2e` against a running stack); screenshots are in `docs/screenshots/`. Not yet done: Lighthouse CI and wiring the e2e suite into CI.
+Backend, console, Docker stack, CI (lint, types, tests, e2e + axe, Lighthouse, Docker build and compose smoke test) and docs are in place. Open items:
+- The login page scores 86 on Lighthouse performance because it is the cold first load.
+- The rate limiter is in-process (see ADR 0003).
 
 ## License
 
