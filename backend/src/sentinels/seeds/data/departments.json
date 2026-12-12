@@ -1,0 +1,9 @@
+[
+  {"id": "DIR_RISQUE", "name": "Direction Centrale Surveillance Risque Credit", "type": "risk"},
+  {"id": "DIR_GGEI", "name": "Direction GGEI", "type": "credit"},
+  {"id": "DIR_DATA", "name": "Direction Donnees Analytiques", "type": "data"},
+  {"id": "DIR_SFAX", "name": "Direction Regionale Sfax", "type": "regional"},
+  {"id": "DIR_ALM", "name": "Direction Controle de Gestion & ALM", "type": "finance"},
+  {"id": "DIR_GARANTIES", "name": "Direction Controle & Suivi des Garanties", "type": "operations"},
+  {"id": "DIR_RECOUVREMENT", "name": "Direction Recouvrement Amiable", "type": "resolution"}
+]

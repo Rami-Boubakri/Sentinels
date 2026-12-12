@@ -1,0 +1,9 @@
+[
+  {"id": "CUST-XYZ-001", "name": "XYZ Industries SA", "segment": "GGEI", "sector": "Textile", "region": "Sfax", "loan_size": 12000000.0, "risk_stage": 1, "provisioning_rate": 1.0, "credit_limit": 14000000.0, "collateral_value": 9000000.0},
+  {"id": "CUST-ABC-002", "name": "ABC Textiles SARL", "segment": "TPME", "sector": "Textile", "region": "Sfax", "loan_size": 500000.0, "risk_stage": 2, "provisioning_rate": 5.0, "credit_limit": 600000.0, "collateral_value": 300000.0},
+  {"id": "CUST-SAM-003", "name": "Samir Logistics Group", "segment": "GGEI", "sector": "Transport", "region": "Sfax", "loan_size": 8500000.0, "risk_stage": 2, "provisioning_rate": 5.0, "credit_limit": 9000000.0, "collateral_value": 5300000.0},
+  {"id": "CUST-BAC-004", "name": "Ben Ali Construction SA", "segment": "GGEI", "sector": "Construction", "region": "Tunis", "loan_size": 22000000.0, "risk_stage": 1, "provisioning_rate": 1.0, "credit_limit": 25000000.0, "collateral_value": 20000000.0},
+  {"id": "CUST-MED-005", "name": "MedTech Innov SUARL", "segment": "TPME", "sector": "Healthcare", "region": "Tunis", "loan_size": 750000.0, "risk_stage": 1, "provisioning_rate": 1.0, "credit_limit": 900000.0, "collateral_value": 700000.0},
+  {"id": "CUST-GFE-006", "name": "Green Future Energy SA", "segment": "GGEI", "sector": "Renewable energy", "region": "Sfax", "loan_size": 15000000.0, "risk_stage": 1, "provisioning_rate": 1.0, "credit_limit": 16000000.0, "collateral_value": 12000000.0},
+  {"id": "CUST-OPT-007", "name": "Optima Retail Group", "segment": "TPME", "sector": "Retail", "region": "Sfax", "loan_size": 1200000.0, "risk_stage": 1, "provisioning_rate": 1.0, "credit_limit": 1300000.0, "collateral_value": 280000.0}
+]
