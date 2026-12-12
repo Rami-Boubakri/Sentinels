@@ -1,94 +1,104 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { fetchTickets } from "@/lib/api";
-import { Ticket, Clock, ArrowRight, Activity, AlertCircle } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { api } from "@/lib/api";
+import { useAsync } from "@/features/use-async";
+import { PageHeader } from "@/components/ui/stat";
+import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
+import { RiskBadge, StatusBadge } from "@/components/ui/badge";
+import { EVENT_TYPES, formatDate, ticketRef } from "@/lib/format";
+import type { TicketSummary } from "@/lib/types";
+
+const PAGE_SIZE = 20;
+const RISK_RANK: Record<string, number> = { low: 0, medium: 1, high: 2, critical: 3 };
+type SortKey = "id" | "customer_name" | "highest_risk" | "status";
 
 export default function TicketsPage() {
-  const [tickets, setTickets] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState("");
+  const [eventType, setEventType] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "id", dir: -1 });
+  const { data, error, loading, reload } = useAsync(() => {
+    const p = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
+    if (status) p.set("status", status);
+    if (eventType) p.set("event_type", eventType);
+    return api.tickets(p);
+  }, [page, status, eventType]);
 
-  useEffect(() => {
-    fetchTickets()
-      .then(setTickets)
-      .finally(() => setLoading(false));
-  }, []);
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const filtered = (data?.items ?? []).filter((t) => !q || t.customer_name.toLowerCase().includes(q) || ticketRef(t.id).toLowerCase().includes(q));
+    const val = (t: TicketSummary) => (sort.key === "highest_risk" ? RISK_RANK[t.highest_risk ?? ""] ?? -1 : t[sort.key]);
+    return [...filtered].sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : 0) * sort.dir);
+  }, [data, query, sort]);
+  const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
+
+  const header = (key: SortKey, label: string) => (
+    <th scope="col" aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+      <button className="inline-flex items-center gap-1 uppercase" onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 }))}>
+        {label}
+        {sort.key === key && (sort.dir === 1 ? <ArrowUp className="h-3 w-3" aria-hidden="true" /> : <ArrowDown className="h-3 w-3" aria-hidden="true" />)}
+      </button>
+    </th>
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
+    <>
+      <PageHeader title="Tickets" description="Every event that passed the security layer, with its orchestration status." />
+      <div className="mb-4 flex flex-wrap items-end gap-3" role="search">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight mb-2">Active Tickets</h1>
-          <p className="text-muted-foreground">Manage and monitor orchestration pipelines for all events.</p>
+          <label htmlFor="q" className="mb-1 block text-xs font-medium text-muted-foreground">Search this page</label>
+          <input id="q" className="input w-56" placeholder="Customer or ticket ref" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <div>
+          <label htmlFor="status" className="mb-1 block text-xs font-medium text-muted-foreground">Status</label>
+          <select id="status" className="input w-48" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+            <option value="">All statuses</option>
+            {["analyzing", "awaiting_review", "closed", "failed"].map((s) => <option key={s} value={s}>{s.replace("_", " ")}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="etype" className="mb-1 block text-xs font-medium text-muted-foreground">Event type</label>
+          <select id="etype" className="input w-56" value={eventType} onChange={(e) => { setEventType(e.target.value); setPage(1); }}>
+            <option value="">All event types</option>
+            {Object.entries(EVENT_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
         </div>
       </div>
-
-      {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="spinner w-8 h-8"></div>
-        </div>
-      ) : tickets.length === 0 ? (
-        <div className="text-center py-20 glass-card rounded-xl border border-dashed border-border">
-          <Ticket className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-50" />
-          <h3 className="text-lg font-semibold mb-2">No active tickets</h3>
-          <p className="text-muted-foreground mb-6">Submit a new event to trigger the multi-agent system.</p>
-          <Link href="/submit" className="bg-primary text-primary-foreground px-4 py-2 rounded-lg font-medium inline-block">
-            Submit Event
-          </Link>
-        </div>
-      ) : (
-        <div className="grid gap-4">
-          {tickets.map(ticket => (
-            <Link key={ticket.id} href={`/tickets/${ticket.id}`} className="group">
-              <div className="glass-card rounded-xl p-5 hover:border-primary/50 transition-colors flex flex-col md:flex-row md:items-center gap-6">
-                
-                <div className="flex items-center gap-4 md:w-1/4">
-                  <div className={`p-3 rounded-xl ${ticket.status === 'open' ? 'bg-sentinel-amber/10 text-sentinel-amber' : 'bg-sentinel-blue/10 text-sentinel-blue'}`}>
-                    {ticket.status === 'open' ? <Activity className="w-6 h-6" /> : <AlertCircle className="w-6 h-6" />}
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg leading-none mb-1 text-foreground">TKT-{String(ticket.id).padStart(4, '0')}</h3>
-                    <p className="text-sm text-muted-foreground flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> 
-                      {new Date(ticket.created_at).toLocaleDateString()}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="md:w-1/3">
-                  <div className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mb-1">Customer</div>
-                  <div className="font-medium text-foreground">{ticket.customer_id}</div>
-                </div>
-
-                <div className="md:w-1/4">
-                  <div className="text-xs text-muted-foreground uppercase tracking-wider font-semibold mb-1">Progress</div>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-primary" 
-                        style={{ width: ticket.report_count ? `${(ticket.validated_count / ticket.report_count) * 100}%` : '0%' }}
-                      />
-                    </div>
-                    <span className="text-xs font-medium">
-                      {ticket.validated_count}/{ticket.report_count}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end flex-1">
-                  <span className={`px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide border ${
-                    ticket.status === 'open' ? 'bg-sentinel-amber/10 border-sentinel-amber/30 text-sentinel-amber' : 'bg-sentinel-blue/10 border-sentinel-blue/30 text-sentinel-blue'
-                  }`}>
-                    {ticket.status}
-                  </span>
-                  <ArrowRight className="w-5 h-5 ml-4 text-muted-foreground group-hover:text-primary transition-colors transform group-hover:translate-x-1" />
-                </div>
-              </div>
-            </Link>
-          ))}
+      {error && <ErrorState message={error} onRetry={reload} />}
+      {loading && !data && <Skeleton className="h-64" />}
+      {data && rows.length === 0 && <EmptyState title="No tickets found">Adjust the filters or submit a new event.</EmptyState>}
+      {data && rows.length > 0 && (
+        <div className="card overflow-x-auto">
+          <table className="table-base">
+            <caption className="sr-only">Tickets, page {page} of {pages}</caption>
+            <thead><tr>{header("id", "Ticket")}{header("customer_name", "Customer")}<th scope="col">Event</th>{header("highest_risk", "Highest risk")}<th scope="col">Reviewed</th>{header("status", "Status")}<th scope="col">Created</th></tr></thead>
+            <tbody>
+              {rows.map((t) => (
+                <tr key={t.id}>
+                  <td><Link href={`/tickets/${t.id}`} className="font-medium text-primary hover:underline">{ticketRef(t.id)}</Link></td>
+                  <td>{t.customer_name}<div className="text-xs text-muted-foreground">{t.customer_id}</div></td>
+                  <td>{EVENT_TYPES[t.event_type] ?? t.event_type}</td>
+                  <td><RiskBadge level={t.highest_risk} /></td>
+                  <td className="tabular-nums">{t.reviewed_count}/{t.report_count}</td>
+                  <td><StatusBadge status={t.status} /></td>
+                  <td className="whitespace-nowrap text-muted-foreground">{formatDate(t.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <nav aria-label="Pagination" className="flex items-center justify-between border-t border-border px-3 py-2 text-sm">
+            <span className="text-muted-foreground">{data.total} tickets · page {page} of {pages}</span>
+            <div className="flex gap-2">
+              <button className="btn-secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
+              <button className="btn-secondary" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Next</button>
+            </div>
+          </nav>
         </div>
       )}
-    </div>
+    </>
   );
 }

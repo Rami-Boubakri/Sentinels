@@ -1,110 +1,77 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { fetchAuditLog } from "@/lib/api";
-import { ShieldCheck, Activity, Search, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { ShieldCheck, ShieldX } from "lucide-react";
+import { api } from "@/lib/api";
+import { useAsync } from "@/features/use-async";
+import { PageHeader } from "@/components/ui/stat";
+import { EmptyState, ErrorState, Skeleton, useToast } from "@/components/ui/feedback";
+import { formatDate, humanize } from "@/lib/format";
+import type { VerifyResult } from "@/lib/types";
 
-export default function AuditLogPage() {
-  const [logs, setLogs] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+const PAGE_SIZE = 50;
 
-  const loadLogs = () => {
-    setLoading(true);
-    fetchAuditLog()
-      .then(setLogs)
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    loadLogs();
-  }, []);
-
-  const getEventColor = (eventType: string) => {
-    if (eventType.includes("validated") || eventType.includes("executed") || eventType.includes("done")) return "text-sentinel-green bg-sentinel-green/10";
-    if (eventType.includes("invalidated") || eventType.includes("error")) return "text-sentinel-red bg-sentinel-red/10";
-    if (eventType.includes("started") || eventType.includes("modified")) return "text-sentinel-amber bg-sentinel-amber/10";
-    return "text-sentinel-blue bg-sentinel-blue/10";
-  };
+export default function AuditPage() {
+  const toast = useToast();
+  const [page, setPage] = useState(1);
+  const [actor, setActor] = useState("");
+  const [verify, setVerify] = useState<VerifyResult | null>(null);
+  const { data, error, loading, reload } = useAsync(() => {
+    const p = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
+    if (actor) p.set("actor", actor);
+    return api.audit(p);
+  }, [page, actor]);
+  const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight mb-2 flex items-center gap-3">
-            <ShieldCheck className="h-8 w-8 text-primary" />
-            Governance Audit Trail
-          </h1>
-          <p className="text-muted-foreground">Immutable, cryptographically chained logs of all system and human actions.</p>
+    <>
+      <PageHeader title="Audit trail" description="Append-only, SHA-256 hash-chained record of every system and human decision."
+        actions={<button className="btn-primary" onClick={async () => {
+          try { const r = await api.verifyAudit(); setVerify(r); reload(); }
+          catch (e) { toast("error", e instanceof Error ? e.message : "Verification failed"); }
+        }}><ShieldCheck className="h-4 w-4" aria-hidden="true" /> Verify chain integrity</button>} />
+      {verify && (
+        <div role="status" className={`mb-4 flex items-center gap-2 rounded-md border p-3 text-sm ${verify.valid ? "border-success/50" : "border-danger/50"}`}>
+          {verify.valid ? <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" /> : <ShieldX className="h-4 w-4 text-danger" aria-hidden="true" />}
+          {verify.valid
+            ? `Chain intact: ${verify.checked} entries verified${verify.hmac_checked ? " including HMAC signatures" : ""}.`
+            : `Integrity failure at entry #${verify.first_invalid_id}: ${verify.reason}`}
         </div>
-        <button 
-          onClick={loadLogs}
-          className="flex items-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/80 transition-colors text-sm font-medium"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh Logs
-        </button>
+      )}
+      <div className="mb-4">
+        <label htmlFor="actor" className="mb-1 block text-xs font-medium text-muted-foreground">Filter by actor</label>
+        <input id="actor" className="input w-56" placeholder="e.g. admin" value={actor} onChange={(e) => { setActor(e.target.value.trim()); setPage(1); }} />
       </div>
-
-      <div className="glass-card rounded-xl border border-border overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="text-xs uppercase bg-secondary/50 text-muted-foreground">
-              <tr>
-                <th className="px-6 py-4 font-semibold">Timestamp</th>
-                <th className="px-6 py-4 font-semibold">Event Type</th>
-                <th className="px-6 py-4 font-semibold">Entity</th>
-                <th className="px-6 py-4 font-semibold">Actor</th>
-                <th className="px-6 py-4 font-semibold">Details</th>
-                <th className="px-6 py-4 font-semibold">Signature (SHA-256)</th>
-              </tr>
-            </thead>
+      {error && <ErrorState message={error} onRetry={reload} />}
+      {loading && !data && <Skeleton className="h-64" />}
+      {data && data.items.length === 0 && <EmptyState title="No audit entries" />}
+      {data && data.items.length > 0 && (
+        <div className="card overflow-x-auto">
+          <table className="table-base">
+            <caption className="sr-only">Audit entries, page {page} of {pages}</caption>
+            <thead><tr><th scope="col">#</th><th scope="col">Time (UTC)</th><th scope="col">Event</th><th scope="col">Actor</th><th scope="col">Entity</th><th scope="col">Hash</th></tr></thead>
             <tbody>
-              {loading && logs.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
-                    <div className="flex justify-center mb-4"><div className="spinner w-6 h-6"></div></div>
-                    Loading audit trail...
-                  </td>
+              {data.items.map((e) => (
+                <tr key={e.id}>
+                  <td className="tabular-nums text-muted-foreground">{e.id}</td>
+                  <td className="whitespace-nowrap">{formatDate(e.created_at)}</td>
+                  <td className="font-medium">{humanize(e.event_type)}</td>
+                  <td>{e.actor}<div className="text-xs text-muted-foreground">{e.actor_role}</div></td>
+                  <td>{e.entity_type} #{e.entity_id}</td>
+                  <td><code className="text-xs" title={e.hash}>{e.hash.slice(0, 12)}…</code></td>
                 </tr>
-              ) : logs.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
-                    No logs found.
-                  </td>
-                </tr>
-              ) : (
-                logs.map((log) => (
-                  <tr key={log.id} className="border-b border-border/50 hover:bg-secondary/20 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap text-muted-foreground font-mono text-xs">
-                      {new Date(log.created_at).toISOString().replace('T', ' ').substring(0, 19)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2.5 py-1 rounded-md text-xs font-semibold tracking-wide uppercase ${getEventColor(log.event_type)}`}>
-                        {log.event_type.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="font-medium">{log.entity_type}</span> <span className="text-muted-foreground">#{log.entity_id}</span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap font-medium">
-                      {log.actor === 'system' ? <span className="flex items-center gap-1.5"><Activity className="w-3.5 h-3.5 text-primary" /> System</span> : log.actor}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="max-w-[300px] truncate font-mono text-xs text-muted-foreground" title={JSON.stringify(log.details)}>
-                        {JSON.stringify(log.details)}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="font-mono text-xs text-muted-foreground bg-background/50 px-2 py-1 rounded border border-border/50" title={log.signature}>
-                        {log.signature.substring(0, 16)}...
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
+              ))}
             </tbody>
           </table>
+          <nav aria-label="Pagination" className="flex items-center justify-between border-t border-border px-3 py-2 text-sm">
+            <span className="text-muted-foreground">{data.total} entries · page {page} of {pages}</span>
+            <div className="flex gap-2">
+              <button className="btn-secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
+              <button className="btn-secondary" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Next</button>
+            </div>
+          </nav>
         </div>
-      </div>
-    </div>
+      )}
+    </>
   );
 }

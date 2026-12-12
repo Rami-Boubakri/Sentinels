@@ -1,80 +1,75 @@
 "use client";
 
-import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  LayoutDashboard,
-  Ticket as TicketIcon,
-  ShieldCheck,
-  PlusCircle,
-  Activity,
-} from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Activity, Building2, LayoutDashboard, LogOut, PlusCircle, ScrollText, ShieldAlert, Ticket } from "lucide-react";
+import { useAuth } from "@/features/auth/auth-provider";
+import { ThemeToggle } from "@/features/theme";
+import { DEPARTMENTS, ROLE_LABELS } from "@/lib/format";
+import type { Role } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
-const navItems = [
-  { href: "/unified", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/tickets", label: "Tickets", icon: TicketIcon },
-  { href: "/audit", label: "Audit Log", icon: ShieldCheck },
-];
+interface NavItem { href: string; label: string; icon: React.ElementType; roles: Role[] }
 
-function NavLink({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType }) {
+export default function ConsoleLayout({ children }: { children: React.ReactNode }) {
+  const { session, ready, logout } = useAuth();
+  const router = useRouter();
   const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(href + "/");
+
+  useEffect(() => {
+    if (ready && !session) router.replace("/login");
+  }, [ready, session, router]);
+
+  if (!ready || !session) {
+    return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground" role="status">Loading console…</div>;
+  }
+  const user = session.user;
+  const nav: NavItem[] = [
+    { href: "/dashboard", label: "Overview", icon: LayoutDashboard, roles: ["admin", "operator", "auditor"] },
+    ...(user.department_id ? [{ href: `/departments/${user.department_id}`, label: "My department", icon: Building2, roles: ["department_worker"] as Role[] }] : []),
+    { href: "/tickets", label: "Tickets", icon: Ticket, roles: ["admin", "operator", "auditor", "department_worker"] },
+    { href: "/submit", label: "Submit event", icon: PlusCircle, roles: ["admin", "operator"] },
+    { href: "/audit", label: "Audit trail", icon: ScrollText, roles: ["admin", "auditor"] },
+    { href: "/security", label: "Security", icon: ShieldAlert, roles: ["admin"] },
+  ];
+  const items = nav.filter((n) => n.roles.includes(user.role));
+
   return (
-    <Link
-      href={href}
-      className={`relative flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-md transition-colors
-        ${active
-          ? "text-foreground bg-secondary"
-          : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-        }`}
-    >
-      <Icon className="h-4 w-4" />
-      {label}
-      {active && (
-        <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full bg-sentinel-blue" />
-      )}
-    </Link>
-  );
-}
-
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="sticky top-0 z-50 flex h-14 items-center border-b border-border/40 bg-background/95 px-6 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-
-        <Link href="/tickets" className="flex items-center gap-2 mr-8 group">
-          <div className="relative flex items-center justify-center w-7 h-7">
-            <Activity className="h-5 w-5 text-sentinel-blue transition-transform group-hover:scale-110" />
-            <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-sentinel-green shadow-[0_0_6px_rgba(var(--sentinel-green),0.6)]" />
-          </div>
-          <span className="font-bold text-base tracking-tight text-foreground">
-            SENTINELS
-          </span>
-        </Link>
-
-        {/* Nav links */}
-        <nav className="flex items-center gap-1">
-          {navItems.map((item) => (
-            <NavLink key={item.href} {...item} />
-          ))}
-        </nav>
-
-        {/* Submit CTA — pushed to the right */}
-        <div className="ml-auto">
-          <Link
-            href="/submit"
-            className="flex items-center gap-2 bg-sentinel-blue/10 text-sentinel-blue px-3 py-1.5 rounded-md text-sm font-medium hover:bg-sentinel-blue/20 transition-colors border border-sentinel-blue/25"
-          >
-            <PlusCircle className="h-4 w-4" />
-            Submit Event
+    <div className="flex min-h-screen flex-col">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-card focus:p-2">Skip to content</a>
+      <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-4 px-4">
+          <Link href={items[0]?.href ?? "/tickets"} className="flex items-center gap-2 font-semibold">
+            <Activity className="h-5 w-5 text-primary" aria-hidden="true" /> Sentinels
           </Link>
+          <nav aria-label="Main" className="flex flex-1 items-center gap-1 overflow-x-auto">
+            {items.map(({ href, label, icon: Icon }) => {
+              const active = pathname === href || pathname.startsWith(href + "/");
+              return (
+                <Link key={href} href={href} aria-current={active ? "page" : undefined}
+                  className={cn("flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium",
+                    active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+                  <Icon className="h-4 w-4" aria-hidden="true" /> {label}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="flex items-center gap-2">
+            <div className="hidden text-right text-xs leading-tight md:block">
+              <p className="font-semibold">{user.full_name || user.username}</p>
+              <p className="text-muted-foreground">
+                {ROLE_LABELS[user.role]}{user.department_id ? ` · ${DEPARTMENTS[user.department_id]}` : ""}
+              </p>
+            </div>
+            <ThemeToggle />
+            <button className="btn-secondary px-2" onClick={() => logout()} aria-label="Sign out">
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </header>
-
-      <main className="flex-1 p-6 md:p-8 max-w-[1600px] w-full mx-auto">
-        {children}
-      </main>
+      <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 p-4 md:p-6">{children}</main>
     </div>
   );
 }
