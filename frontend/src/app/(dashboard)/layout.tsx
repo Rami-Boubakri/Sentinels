@@ -39,11 +39,11 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-card focus:p-2">Skip to content</a>
       <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-4 px-4">
-          <Link href={items[0]?.href ?? "/tickets"} className="flex items-center gap-2 font-semibold">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 px-4 md:h-14 md:flex-nowrap">
+          <Link href={items[0]?.href ?? "/tickets"} className="flex h-14 items-center gap-2 font-semibold">
             <Activity className="h-5 w-5 text-primary" aria-hidden="true" /> Sentinels
           </Link>
-          <nav aria-label="Main" className="flex flex-1 items-center gap-1 overflow-x-auto">
+          <nav aria-label="Main" className="order-last -mx-4 flex w-[calc(100%+2rem)] items-center gap-1 overflow-x-auto border-t border-border px-4 py-2 md:order-none md:mx-0 md:w-auto md:flex-1 md:border-0 md:p-0">
             {items.map(({ href, label, icon: Icon }) => {
               const active = pathname === href || pathname.startsWith(href + "/");
               return (
@@ -55,7 +55,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
               );
             })}
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             <div className="hidden text-right text-xs leading-tight md:block">
               <p className="font-semibold">{user.full_name || user.username}</p>
               <p className="text-muted-foreground">

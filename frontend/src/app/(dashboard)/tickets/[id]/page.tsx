@@ -11,9 +11,10 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { ConfirmDialog, ErrorState, Skeleton, useToast } from "@/components/ui/feedback";
 import { Badge, RiskBadge, StatusBadge } from "@/components/ui/badge";
 import { DEPARTMENTS, EVENT_TYPES, formatDate, formatTnd, humanize, percent, ticketRef } from "@/lib/format";
-import type { Report } from "@/lib/types";
+import type { Report, ReportContent } from "@/lib/types";
+import { EditReportDialog } from "@/features/reports/edit-report-dialog";
 
-type Pending = { kind: "approve" | "reject" | "retry"; report: Report } | null;
+type Pending = { kind: "approve" | "reject" | "retry" | "edit"; report: Report } | null;
 
 function ReportCard({ report, canAct, onAction }: { report: Report; canAct: boolean; onAction: (p: NonNullable<Pending>) => void }) {
   const c = report.content;
@@ -56,6 +57,7 @@ function ReportCard({ report, canAct, onAction }: { report: Report; canAct: bool
         <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3">
           {report.status === "pending_review" && <button className="btn-success" onClick={() => onAction({ kind: "approve", report })}>Approve &amp; execute</button>}
           {report.status === "pending_review" && <button className="btn-danger" onClick={() => onAction({ kind: "reject", report })}>Reject &amp; re-analyse</button>}
+          {!report.llm_error && <button className="btn-secondary" onClick={() => onAction({ kind: "edit", report })}>Modify</button>}
           {report.status === "analysis_failed" && <button className="btn-secondary" onClick={() => onAction({ kind: "retry", report })}>Retry analysis</button>}
         </div>
       )}
@@ -87,6 +89,19 @@ export default function TicketPage() {
       toast("success", kind === "approve" ? "Report approved and sent to the execution agent." : "Report sent back for re-analysis.");
     } catch (e) {
       toast("error", e instanceof Error ? e.message : "Action failed");
+    }
+    reload();
+  };
+
+  const saveEdit = async (content: ReportContent) => {
+    if (!pending) return;
+    const { report } = pending;
+    setPending(null);
+    try {
+      await api.edit(report.id, content);
+      toast("success", "Report updated. It is back in the review queue as a new version.");
+    } catch (e) {
+      toast("error", e instanceof Error ? e.message : "Update failed");
     }
     reload();
   };
@@ -138,7 +153,7 @@ export default function TicketPage() {
         </section>
       </div>
       <ConfirmDialog
-        open={!!pending}
+        open={!!pending && pending.kind !== "edit"}
         title={pending?.kind === "approve" ? "Approve and execute?" : pending?.kind === "reject" ? "Reject this report?" : "Retry analysis?"}
         description={pending?.kind === "approve"
           ? "The execution agent will apply this action after deterministic policy checks. This decision is recorded in the audit trail under your name."
@@ -149,6 +164,7 @@ export default function TicketPage() {
         onConfirm={confirm}
         onCancel={() => setPending(null)}
       />
+      <EditReportDialog report={pending?.kind === "edit" ? pending.report : null} onSave={saveEdit} onCancel={() => setPending(null)} />
     </>
   );
 }

@@ -22,7 +22,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function Distribution({ data, order }: { data: Record<string, number>; order: string[] }) {
   const total = Object.values(data).reduce((a, b) => a + b, 0);
-  const colors: Record<string, string> = { low: "bg-success", medium: "bg-warning", high: "bg-danger/80", critical: "bg-danger" };
+  const colors: Record<string, string> = { low: "bg-success", medium: "bg-warning", high: "bg-high", critical: "bg-danger" };
   return (
     <div>
       <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img"

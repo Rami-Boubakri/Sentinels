@@ -17,16 +17,17 @@ export default function DepartmentPage() {
   const queue = useAsync(() => request<Report[]>(`/reports?department_id=${id}&status=pending_review`), [id]);
   return (
     <>
-      <PageHeader title={DEPARTMENTS[id] ?? id} description="Department review queue and performance." />
+      <PageHeader title={DEPARTMENTS[id] ?? "Department"} description="Department review queue and performance." />
       {stats.error && <ErrorState message={stats.error} onRetry={stats.reload} />}
+      {!stats.error && (<>
       {stats.loading && !stats.data && <Skeleton className="h-24" />}
       {stats.data && (
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-6 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
           <Stat label="Pending review" value={stats.data.reports.pending_review} />
           <Stat label="Total reports" value={stats.data.reports.total} />
           <Stat label="Actions executed" value={stats.data.actions.executed ?? 0} hint={`${stats.data.actions.blocked ?? 0} blocked`} />
           <Stat label="Avg. agent confidence" value={percent(stats.data.average_confidence)} />
-          <div className="card p-4 sm:col-span-2 lg:col-span-4">
+          <div className="card col-span-2 p-4 lg:col-span-4">
             <h2 className="mb-3 text-sm font-semibold">Risk distribution</h2>
             <Distribution data={stats.data.risk_distribution} order={["low", "medium", "high", "critical"]} />
           </div>
@@ -54,6 +55,7 @@ export default function DepartmentPage() {
           </table>
         </div>
       )}
+      </>)}
     </>
   );
 }

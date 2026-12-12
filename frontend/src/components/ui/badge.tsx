@@ -7,7 +7,8 @@ const TONES: Record<string, string> = {
   success: "bg-success/12 text-success border-success/30",
   warning: "bg-warning/15 text-warning-foreground border-warning/40",
   danger: "bg-danger/12 text-danger border-danger/30",
-  critical: "bg-danger text-white border-danger",
+  high: "bg-high/12 text-high border-high/35",
+  critical: "bg-danger text-danger-foreground border-danger",
 };
 
 const STATUS_TONE: Record<string, keyof typeof TONES> = {
@@ -16,7 +17,7 @@ const STATUS_TONE: Record<string, keyof typeof TONES> = {
   closed: "success", failed: "danger", quarantined: "danger", released: "success", dismissed: "neutral",
 };
 
-const RISK_TONE: Record<string, keyof typeof TONES> = { low: "success", medium: "warning", high: "danger", critical: "critical" };
+const RISK_TONE: Record<string, keyof typeof TONES> = { low: "success", medium: "warning", high: "high", critical: "critical" };
 
 export function Badge({ tone = "neutral", children, className }: { tone?: keyof typeof TONES; children: React.ReactNode; className?: string }) {
   return (

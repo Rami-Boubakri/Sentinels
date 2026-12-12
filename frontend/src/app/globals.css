@@ -15,9 +15,11 @@
   --primary-foreground: #ffffff;
   --info: #1e40af;
   --success: #166534;
-  --warning: #92400e;
+  --warning: #854d0e;
   --warning-foreground: #92400e;
   --danger: #991b1b;
+  --danger-foreground: #ffffff;
+  --high: #9a3412;
   --ring: #2563eb;
   --radius: 0.5rem;
 }
@@ -36,6 +38,8 @@
   --warning: #fbbf24;
   --warning-foreground: #fcd34d;
   --danger: #f87171;
+  --danger-foreground: #1f0707;
+  --high: #fb923c;
   --ring: #60a5fa;
 }
 
@@ -53,6 +57,8 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-high: var(--high);
   --color-ring: var(--ring);
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   --radius-lg: var(--radius);
@@ -79,8 +85,8 @@
   .dark .btn-success { color: #052e16; }
   .input { @apply w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground; }
   .table-base { @apply w-full text-left text-sm; }
-  .table-base th { @apply bg-muted px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground; }
-  .table-base td { @apply border-t border-border px-3 py-2.5 align-top; }
+  .table-base th { @apply bg-muted px-2 py-2 md:px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground; }
+  .table-base td { @apply border-t border-border px-2 py-2.5 align-top md:px-3; }
   .table-base tbody tr:hover { background: color-mix(in oklab, var(--muted) 60%, transparent); }
   .card { @apply rounded-lg border border-border bg-card; }
 }

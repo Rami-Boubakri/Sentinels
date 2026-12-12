@@ -16,7 +16,7 @@ export default function DashboardPage() {
       {loading && !data && <div className="grid gap-4 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div>}
       {data && (
         <div className="space-y-6">
-          <section aria-label="Key indicators" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <section aria-label="Key indicators" className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-5">
             <Stat label="Open tickets" value={data.tickets.open} hint={`${data.tickets.total} total`} />
             <Stat label="Pending review" value={data.reports.pending_review} hint="Reports awaiting a human decision" />
             <Stat label="Failed analyses" value={data.reports.failed} hint="Need retry or manual edit" />
@@ -39,16 +39,15 @@ export default function DashboardPage() {
           <section className="card overflow-x-auto">
             <table className="table-base">
               <caption className="sr-only">Report workload per department</caption>
-              <thead><tr><th scope="col">Department</th><th scope="col">Pending</th><th scope="col">Executed</th><th scope="col">Blocked</th><th scope="col">Failed</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
+              <thead><tr><th scope="col">Department</th><th scope="col" className="text-right">Pending</th><th scope="col" className="text-right">Executed</th><th scope="col" className="hidden text-right sm:table-cell">Blocked</th><th scope="col" className="hidden text-right sm:table-cell">Failed</th></tr></thead>
               <tbody>
                 {data.departments.map((d) => (
                   <tr key={d.id}>
-                    <td className="font-medium">{DEPARTMENTS[d.id] ?? d.name}</td>
-                    <td className="tabular-nums">{d.by_status.pending_review ?? 0}</td>
-                    <td className="tabular-nums">{d.by_status.executed ?? 0}</td>
-                    <td className="tabular-nums">{d.by_status.blocked ?? 0}</td>
-                    <td className="tabular-nums">{d.by_status.analysis_failed ?? 0}</td>
-                    <td><Link className="text-primary underline-offset-2 hover:underline" href={`/departments/${d.id}`}>View<span className="sr-only"> {DEPARTMENTS[d.id]}</span></Link></td>
+                    <td className="font-medium"><Link className="text-primary underline-offset-2 hover:underline" href={`/departments/${d.id}`}>{DEPARTMENTS[d.id] ?? d.name}</Link></td>
+                    <td className="text-right tabular-nums">{d.by_status.pending_review ?? 0}</td>
+                    <td className="text-right tabular-nums">{d.by_status.executed ?? 0}</td>
+                    <td className="hidden text-right tabular-nums sm:table-cell">{d.by_status.blocked ?? 0}</td>
+                    <td className="hidden text-right tabular-nums sm:table-cell">{d.by_status.analysis_failed ?? 0}</td>
                   </tr>
                 ))}
               </tbody>

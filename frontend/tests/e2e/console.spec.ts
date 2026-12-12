@@ -62,3 +62,15 @@ test("department worker sees own dashboard", async ({ page }) => {
   await login(page, "risque");
   await audit(page, "08-department-risque");
 });
+
+test("department worker edits a report and a new version is created", async ({ page }) => {
+  await login(page, "risque");
+  await page.goto("/tickets");
+  await page.locator("tbody tr a").first().click();
+  await page.waitForURL(/tickets\/\d+/);
+  await page.getByRole("button", { name: "Modify" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Modify report" });
+  await dialog.getByLabel("Risk level").selectOption("critical");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Human edited").first()).toBeVisible();
+});

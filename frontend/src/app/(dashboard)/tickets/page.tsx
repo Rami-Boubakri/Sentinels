@@ -75,17 +75,17 @@ export default function TicketsPage() {
         <div className="card overflow-x-auto">
           <table className="table-base">
             <caption className="sr-only">Tickets, page {page} of {pages}</caption>
-            <thead><tr>{header("id", "Ticket")}{header("customer_name", "Customer")}<th scope="col">Event</th>{header("highest_risk", "Highest risk")}<th scope="col">Reviewed</th>{header("status", "Status")}<th scope="col">Created</th></tr></thead>
+            <thead><tr>{header("id", "Ticket")}{header("customer_name", "Customer")}<th scope="col" className="hidden md:table-cell">Event</th>{header("highest_risk", "Highest risk")}<th scope="col" className="hidden text-right lg:table-cell">Reviewed</th>{header("status", "Status")}<th scope="col" className="hidden md:table-cell">Created</th></tr></thead>
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id}>
-                  <td><Link href={`/tickets/${t.id}`} className="font-medium text-primary hover:underline">{ticketRef(t.id)}</Link></td>
-                  <td>{t.customer_name}<div className="text-xs text-muted-foreground">{t.customer_id}</div></td>
-                  <td>{EVENT_TYPES[t.event_type] ?? t.event_type}</td>
+                  <td><Link href={`/tickets/${t.id}`} className="whitespace-nowrap font-medium text-primary hover:underline">{ticketRef(t.id)}</Link></td>
+                  <td>{t.customer_name}<div className="text-xs text-muted-foreground"><span className="hidden md:inline">{t.customer_id}</span><span className="md:hidden">{EVENT_TYPES[t.event_type] ?? t.event_type}</span></div></td>
+                  <td className="hidden md:table-cell">{EVENT_TYPES[t.event_type] ?? t.event_type}</td>
                   <td><RiskBadge level={t.highest_risk} /></td>
-                  <td className="tabular-nums">{t.reviewed_count}/{t.report_count}</td>
+                  <td className="hidden text-right tabular-nums lg:table-cell">{t.reviewed_count}/{t.report_count}</td>
                   <td><StatusBadge status={t.status} /></td>
-                  <td className="whitespace-nowrap text-muted-foreground">{formatDate(t.created_at)}</td>
+                  <td className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{formatDate(t.created_at)}</td>
                 </tr>
               ))}
             </tbody>
