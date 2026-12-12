@@ -30,8 +30,14 @@ def seed() -> None:
                 db.add(Customer(**c))
         password_hash = hash_password(settings.seed_demo_password)
         for u in load("users.json"):
-            if not db.query(User).filter(User.username == u["username"]).first():
+            user = db.query(User).filter(User.username == u["username"]).first()
+            if user is None:
                 db.add(User(hashed_password=password_hash, **u))
+            else:
+                # Keep demo accounts in sync with the seed file and SEED_DEMO_PASSWORD on every run.
+                for key, value in u.items():
+                    setattr(user, key, value)
+                user.hashed_password = password_hash
         db.commit()
         print(
             f"seeded: {db.query(Department).count()} departments, {db.query(Customer).count()} customers, "

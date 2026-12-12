@@ -23,6 +23,8 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers, cache: "no-store" });
   if (res.status === 401 && session) {
     clearSession();
+    // Full reload on purpose: drops all in-memory state of the expired session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/login?expired=1");
   }
   if (!res.ok) {
