@@ -28,7 +28,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "^16.5.1",
-    "lighthouse": "^12.8.2",
+    "lighthouse": "^13.7.0",
     "puppeteer-core": "^26.1.0",
     "tailwindcss": "^4",
     "typescript": "^5"
