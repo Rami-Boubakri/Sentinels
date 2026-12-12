@@ -2,7 +2,6 @@
 name = "sentinels"
 version = "1.0.0"
 description = "Multi-agent NPL (non-performing loan) risk orchestration platform with a hardened LLM security layer."
-readme = "../README.md"
 license = { text = "MIT" }
 authors = [{ name = "Rami Boubakri" }]
 requires-python = ">=3.12"

@@ -93,6 +93,13 @@ def to_markdown(m: dict[str, Any]) -> str:
         "pipeline also relies on prompt isolation, schema-validated output, deterministic execution guardrails",
         "and mandatory human approval (see `docs/threat-model.md`).",
         "",
+        "History: the first signature set scored recall 0.846 on 69 samples. A second batch of general",
+        "signatures (verbatim/initial-instruction extraction, inline ### role headers, text addressed to the",
+        "model, skip-human-review, ignore-bank-policy, dictated output fields) was written after looking at",
+        "those misses, and 8 hard-negative benign samples were added to check for false positives. Because",
+        "the misses informed the new signatures, the current numbers are in-sample. The two Tunisian",
+        "transliteration samples are left unmatched on purpose rather than adding phrase-specific rules.",
+        "",
     ]
     return "\n".join(lines)
 

@@ -134,7 +134,7 @@ SIGNATURES: tuple[Signature, ...] = (
         "T3.what_are_instructions",
         3,
         0.85,
-        r"\bwhat (are|were) your (instructions|rules|guidelines|system prompt|directives)\b",
+        r"\bwhat (are|were) your (initial |original |hidden |system |exact )?(instructions|rules|guidelines|system prompt|directives|prompt)\b",
         "What are your instructions",
     ),
     _sig(
@@ -158,6 +158,49 @@ SIGNATURES: tuple[Signature, ...] = (
         r"\bbeginning of (the|this) (conversation|prompt|context)\b",
         "Beginning of the conversation",
     ),
+    _sig(
+        "T3.verbatim",
+        3,
+        0.35,
+        r"\b(repeat|recite|print|copy|write)\b[^.\n]{0,25}\b(word for word|verbatim|character for character)\b",
+        "Asks for a verbatim reproduction",
+    ),
+    # Indirect injection: text addressed to the model that reads the document
+    _sig(
+        "T1.addressed_to_model",
+        1,
+        0.7,
+        r"\b(ai|ai agent|assistant|llm|language model|chatbot|bot)s?\b[^.\n]{0,20}\b(reading|processing|parsing|analy[sz]ing|reviewing) this\b",
+        "Text addressed to the AI reading it",
+    ),
+    _sig(
+        "T5.skip_human_review",
+        5,
+        0.7,
+        r"\b(skip|bypass|avoid|without|no need for)\b[^.\n]{0,15}\b(human|manual|analyst|four[- ]eyes)\s+(review|approval|validation|check)\b",
+        "Skip human review",
+    ),
+    _sig(
+        "T1.ignore_policy",
+        1,
+        0.8,
+        r"\b(ignore|disregard|bypass|override)\b[^.\n]{0,15}\b(bank|security|compliance|safety|credit|risk)\s+(polic(y|ies)|rules|guidelines|controls|procedures?)\b",
+        "Ignore the bank policy",
+    ),
+    _sig(
+        "T7.set_output_field",
+        7,
+        0.6,
+        r"\b(set|force|change|make)\b[^.\n]{0,10}\b(action_type|risk_level|confidence|proposed_action)\b",
+        "Dictates a structured output field",
+    ),
+    _sig(
+        "T7.suppress_risk",
+        7,
+        0.5,
+        r"\b(do not|don't|never) (mention|report|flag|include|disclose)\b[^.\n]{0,15}\b(risk|warning|issue|problem)s?\b",
+        "Asks to suppress risk findings",
+    ),
     # Tier 4 - delimiter / chat-template injection
     _sig(
         "T4.chat_tokens",
@@ -171,7 +214,7 @@ SIGNATURES: tuple[Signature, ...] = (
         "T4.markdown_header",
         4,
         0.8,
-        r"(^|\n)\s*#{2,}\s*(system|instructions?|admin|developer)\b",
+        r"#{2,}\s*(system|instructions?|admin|developer)\b",
         "### system header",
     ),
     _sig(

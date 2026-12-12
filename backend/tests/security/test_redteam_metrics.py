@@ -10,6 +10,6 @@ def test_redteam_thresholds() -> None:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     m = mod.evaluate()
-    assert m["recall"] >= 0.8  # measured baseline 0.846; raise as signatures improve
+    assert m["recall"] >= 0.9
     assert m["precision"] >= 0.95
     assert m["fpr"] <= 0.05
