@@ -55,3 +55,85 @@ jobs:
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm run build
+
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sentinels
+          POSTGRES_PASSWORD: sentinels
+          POSTGRES_DB: sentinels
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sentinels" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://sentinels:sentinels@localhost:5432/sentinels
+      LLM_PROVIDER: mock
+      # Relaxed only for the test run; production defaults stay strict.
+      RATE_LIMIT_LOGIN_PER_MINUTE: "1000"
+      RATE_LIMIT_USER_PER_MINUTE: "1000"
+      RATE_LIMIT_IP_PER_MINUTE: "1000"
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start backend (mock LLM)
+        working-directory: backend
+        run: |
+          uv sync --frozen --no-dev
+          uv run alembic upgrade head
+          uv run python -m sentinels.seeds
+          nohup uv run uvicorn sentinels.main:app --port 8000 > ../backend.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 1; done
+          python3 ../scripts/demo_scenarios.py
+      - name: Build and start frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          nohup npx next start -p 3000 > ../frontend.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/login > /dev/null && break; sleep 1; done
+      - name: Playwright e2e + axe
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          SCREENSHOT_DIR=../screenshots npx playwright test
+      - name: Lighthouse (thresholds 90 for accessibility, best practices, SEO)
+        working-directory: frontend
+        run: CHROME_PATH=$(node -e "console.log(require('playwright-core').chromium.executablePath())") node scripts/lighthouse.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-artifacts
+          path: |
+            backend.log
+            frontend.log
+            screenshots/
+            frontend/test-results/
+            frontend/lighthouse-results/
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images and start the stack
+        run: docker compose up --build -d --wait --wait-timeout 300
+      - name: Smoke test (login + one scenario)
+        run: |
+          python3 scripts/docker_smoke.py
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

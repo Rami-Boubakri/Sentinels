@@ -64,4 +64,4 @@ CLAUDE.md
 # ---- Keep these (overrides above) ----
 !docs/
 !docs/**
-!.env.example
+!.env.examplefrontend/lighthouse-results/

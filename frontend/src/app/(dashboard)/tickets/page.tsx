@@ -36,8 +36,8 @@ export default function TicketsPage() {
   }, [data, query, sort]);
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
 
-  const header = (key: SortKey, label: string) => (
-    <th scope="col" aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+  const header = (key: SortKey, label: string, className?: string) => (
+    <th scope="col" className={className} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
       <button className="inline-flex items-center gap-1 uppercase" onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 }))}>
         {label}
         {sort.key === key && (sort.dir === 1 ? <ArrowUp className="h-3 w-3" aria-hidden="true" /> : <ArrowDown className="h-3 w-3" aria-hidden="true" />)}
@@ -49,20 +49,20 @@ export default function TicketsPage() {
     <>
       <PageHeader title="Tickets" description="Every event that passed the security layer, with its orchestration status." />
       <div className="mb-4 flex flex-wrap items-end gap-3" role="search">
-        <div>
+        <div className="w-full sm:w-auto">
           <label htmlFor="q" className="mb-1 block text-xs font-medium text-muted-foreground">Search this page</label>
-          <input id="q" className="input w-56" placeholder="Customer or ticket ref" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input id="q" className="input w-full sm:w-56" placeholder="Customer or ticket ref" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
-        <div>
+        <div className="w-full sm:w-auto">
           <label htmlFor="status" className="mb-1 block text-xs font-medium text-muted-foreground">Status</label>
-          <select id="status" className="input w-48" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+          <select id="status" className="input w-full sm:w-48" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
             <option value="">All statuses</option>
             {["analyzing", "awaiting_review", "closed", "failed"].map((s) => <option key={s} value={s}>{s.replace("_", " ")}</option>)}
           </select>
         </div>
-        <div>
+        <div className="w-full sm:w-auto">
           <label htmlFor="etype" className="mb-1 block text-xs font-medium text-muted-foreground">Event type</label>
-          <select id="etype" className="input w-56" value={eventType} onChange={(e) => { setEventType(e.target.value); setPage(1); }}>
+          <select id="etype" className="input w-full sm:w-56" value={eventType} onChange={(e) => { setEventType(e.target.value); setPage(1); }}>
             <option value="">All event types</option>
             {Object.entries(EVENT_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
@@ -75,16 +75,16 @@ export default function TicketsPage() {
         <div className="card overflow-x-auto">
           <table className="table-base">
             <caption className="sr-only">Tickets, page {page} of {pages}</caption>
-            <thead><tr>{header("id", "Ticket")}{header("customer_name", "Customer")}<th scope="col" className="hidden md:table-cell">Event</th>{header("highest_risk", "Highest risk")}<th scope="col" className="hidden text-right lg:table-cell">Reviewed</th>{header("status", "Status")}<th scope="col" className="hidden md:table-cell">Created</th></tr></thead>
+            <thead><tr>{header("id", "Ticket")}{header("customer_name", "Customer")}<th scope="col" className="hidden md:table-cell">Event</th>{header("highest_risk", "Risk")}<th scope="col" className="hidden text-right lg:table-cell">Reviewed</th>{header("status", "Status", "hidden md:table-cell")}<th scope="col" className="hidden md:table-cell">Created</th></tr></thead>
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id}>
                   <td><Link href={`/tickets/${t.id}`} className="whitespace-nowrap font-medium text-primary hover:underline">{ticketRef(t.id)}</Link></td>
                   <td>{t.customer_name}<div className="text-xs text-muted-foreground"><span className="hidden md:inline">{t.customer_id}</span><span className="md:hidden">{EVENT_TYPES[t.event_type] ?? t.event_type}</span></div></td>
                   <td className="hidden md:table-cell">{EVENT_TYPES[t.event_type] ?? t.event_type}</td>
-                  <td><RiskBadge level={t.highest_risk} /></td>
+                  <td><div className="flex flex-col items-start gap-1"><RiskBadge level={t.highest_risk} /><span className="md:hidden"><StatusBadge status={t.status} /></span></div></td>
                   <td className="hidden text-right tabular-nums lg:table-cell">{t.reviewed_count}/{t.report_count}</td>
-                  <td><StatusBadge status={t.status} /></td>
+                  <td className="hidden md:table-cell"><StatusBadge status={t.status} /></td>
                   <td className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{formatDate(t.created_at)}</td>
                 </tr>
               ))}
