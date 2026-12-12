@@ -90,7 +90,7 @@ Full breakdown and limitations: [docs/redteam-results.md](docs/redteam-results.m
 
 ## Project status
 
-Backend, console, Docker stack, CI and docs are in place. Not yet done: Playwright end-to-end tests, axe-core and Lighthouse CI runs, and console screenshots.
+Backend, console, Docker stack, CI and docs are in place. Playwright end-to-end tests with axe-core WCAG 2.2 AA scans live in `frontend/tests/e2e` (`npm run test:e2e` against a running stack); screenshots are in `docs/screenshots/`. Not yet done: Lighthouse CI and wiring the e2e suite into CI.
 
 ## License
 
