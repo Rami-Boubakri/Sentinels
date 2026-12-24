@@ -180,3 +180,93 @@ export interface EngineInfo {
   classifier_enabled: boolean;
   benchmark: Record<string, { samples: number; precision: number; recall: number; fpr: number; f1: number; p95_latency_ms: number }>;
 }
+
+export interface CustomerRiskRow extends Customer {
+  credit_limit: number;
+  collateral_value: number;
+  collateral_coverage_pct: number | null;
+  days_past_due: number | null;
+  open_ticket_count: number;
+  total_ticket_count: number;
+}
+
+export interface PortfolioSummary {
+  customer_count: number;
+  total_exposure: number;
+  total_collateral: number;
+  collateral_coverage_pct: number | null;
+  average_collateral_coverage_pct: number | null;
+  estimated_provisions: number;
+  watchlist_count: number;
+  watchlist_share_pct: number | null;
+  watchlist_exposure: number;
+  open_ticket_count: number;
+  average_days_past_due?: number | null;
+}
+
+export interface CustomerPage extends Page<CustomerRiskRow> {
+  summary: PortfolioSummary;
+  filters: { segments: string[]; regions: string[]; stages: number[] };
+}
+
+export interface RiskGroup {
+  key: string | number;
+  customer_count: number;
+  total_exposure: number;
+  total_collateral: number;
+  collateral_coverage_pct: number | null;
+  average_days_past_due: number | null;
+  open_ticket_count: number;
+}
+
+export interface CustomerAnalytics {
+  portfolio: PortfolioSummary;
+  by_stage: RiskGroup[];
+  by_segment: RiskGroup[];
+  by_region: RiskGroup[];
+}
+
+export interface CustomerTicketRef {
+  id: number;
+  event_type: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  target_departments: string[];
+  report_count: number;
+}
+
+export interface CustomerReportRef {
+  id: number;
+  ticket_id: number;
+  department_id: string;
+  status: string;
+  risk_level: string | null;
+  confidence: number | null;
+  action_type: string | null;
+  version: number;
+  human_edited: boolean;
+  reviewed_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CustomerActionRef {
+  id: number;
+  report_id: number;
+  ticket_id: number;
+  department_id: string;
+  action_type: string;
+  status: "executed" | "blocked";
+  summary: string;
+  guardrail_violations: string[];
+  approved_by: string;
+  created_at: string;
+}
+
+export interface CustomerDossier {
+  customer: CustomerRiskRow & { collateral_coverage_ratio: number | null; utilisation_pct: number | null };
+  tickets: CustomerTicketRef[];
+  reports: CustomerReportRef[];
+  actions: CustomerActionRef[];
+}

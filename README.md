@@ -72,7 +72,9 @@ Smoke-test a running stack: `python3 scripts/docker_smoke.py`. Submit the five d
 - **Report state machine**: `pending_review → validated → executed | blocked`, `reject → reanalyzing`, retry, human edit; concurrent approvals return 409.
 - **Execution agents**: deterministic policies (mandate check, confidence ≥ 0.6, no stage downgrades, provisioning change ≤ 50 pts, moratorium ≤ 12 months, no automatic limit increases...).
 - **Audit**: SHA-256 hash chain with optional HMAC, real human actor on every decision, `GET /api/v1/audit/verify`.
-- **Console** (Next.js 16): login, role-aware navigation, unified and per-department dashboards, ticket review with live SSE updates, audit trail with chain verification, quarantine triage, red-team Payload Lab, light/dark themes, idle timeout, CSP and security headers.
+- **Compliance exports**: verifiable audit bundles (JSON with `bundle_sha256`, CSV with formula-injection neutralisation) and ticket dossiers (JSON with `dossier_sha256`, printable HTML with strict escaping and CSP). Every export is itself audited.
+- **Customer 360**: portfolio exposure by IFRS 9 stage, segment and region, collateral coverage, derived DPD, and per-customer dossiers linking tickets, department reports and execution actions.
+- **Console** (Next.js 16): login, role-aware navigation, unified and per-department dashboards, ticket review with live SSE updates, customer 360 risk profiles and portfolio analytics, audit trail with chain verification and verifiable JSON/CSV exports, ticket compliance dossiers (JSON and printable HTML), quarantine triage, red-team Payload Lab, light/dark themes, idle timeout, CSP and security headers.
 
 Details: [architecture](docs/architecture.md) · [threat model](docs/threat-model.md) · [API](docs/api.md) · [decisions](docs/decisions/).
 

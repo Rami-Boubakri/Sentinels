@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 
 from sentinels import __version__
 from sentinels.api.openapi import build_openapi
-from sentinels.api.v1 import audit, auth, dashboards, events, reports, security, stream, tickets
+from sentinels.api.v1 import audit, auth, customers, dashboards, events, reports, security, stream, tickets
 from sentinels.config import get_settings
 from sentinels.logging import configure_logging, get_logger, request_id_var
 from sentinels.orchestrator import pipeline
@@ -46,7 +46,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
-        expose_headers=["X-Request-ID", "Retry-After"],
+        expose_headers=["X-Request-ID", "Retry-After", "Content-Disposition"],
     )
 
     @app.middleware("http")
@@ -112,6 +112,7 @@ def create_app() -> FastAPI:
     app.include_router(reports.router, prefix=f"{prefix}/reports", tags=["Reports"])
     app.include_router(dashboards.router, prefix=f"{prefix}/dashboards", tags=["Dashboards"])
     app.include_router(stream.router, prefix=f"{prefix}/stream", tags=["Stream"])
+    app.include_router(customers.router, prefix=f"{prefix}/customers", tags=["Customers"])
     app.include_router(audit.router, prefix=f"{prefix}/audit", tags=["Audit"])
     app.include_router(security.router, prefix=f"{prefix}/security", tags=["Security"])
 

@@ -12,6 +12,7 @@ import { ConfirmDialog, ErrorState, Skeleton, useToast } from "@/components/ui/f
 import { Badge, RiskBadge, StatusBadge } from "@/components/ui/badge";
 import { DEPARTMENTS, EVENT_TYPES, formatDate, formatTnd, humanize, percent, ticketRef } from "@/lib/format";
 import type { Report, ReportContent } from "@/lib/types";
+import { ExportButton } from "@/features/exports/export-button";
 import { EditReportDialog } from "@/features/reports/edit-report-dialog";
 
 type Pending = { kind: "approve" | "reject" | "retry" | "edit"; report: Report } | null;
@@ -116,6 +117,10 @@ export default function TicketPage() {
         <h1 className="text-2xl font-semibold">{ticketRef(data.id)}</h1>
         <StatusBadge status={data.status} />
         <RiskBadge level={data.highest_risk} />
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Compliance exports">
+          <ExportButton path={`/tickets/${data.id}/export?format=json`} filename={`sentinels-dossier-TKT-${String(data.id).padStart(4, "0")}.json`} label="Export JSON" />
+          <ExportButton path={`/tickets/${data.id}/export?format=html`} filename={`sentinels-dossier-TKT-${String(data.id).padStart(4, "0")}.html`} label="Printable Dossier (HTML)" openInTab />
+        </div>
         <span className="ml-auto text-xs text-muted-foreground" role="status">{live ? "● Live updates on" : "Live updates reconnecting…"}</span>
       </div>
       <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
@@ -133,7 +138,7 @@ export default function TicketPage() {
             <section className="card p-4 text-sm">
               <h2 className="mb-2 font-semibold">Customer</h2>
               <dl className="grid grid-cols-[7rem_1fr] gap-y-1">
-                <dt className="text-muted-foreground">Name</dt><dd>{data.customer.name}</dd>
+                <dt className="text-muted-foreground">Name</dt><dd><Link href={`/customers/${encodeURIComponent(data.customer.id)}`} className="text-primary hover:underline">{data.customer.name}</Link></dd>
                 <dt className="text-muted-foreground">Segment</dt><dd>{data.customer.segment} · {data.customer.sector}</dd>
                 <dt className="text-muted-foreground">Exposure</dt><dd>{formatTnd(data.customer.loan_size)}</dd>
                 <dt className="text-muted-foreground">IFRS 9 stage</dt><dd>Stage {data.customer.risk_stage}</dd>

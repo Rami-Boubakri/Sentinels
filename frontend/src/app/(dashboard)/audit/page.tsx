@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/stat";
 import { EmptyState, ErrorState, Skeleton, useToast } from "@/components/ui/feedback";
 import { formatDate, humanize } from "@/lib/format";
 import type { VerifyResult } from "@/lib/types";
+import { ExportButton } from "@/features/exports/export-button";
 
 const PAGE_SIZE = 50;
 
@@ -26,10 +27,14 @@ export default function AuditPage() {
   return (
     <>
       <PageHeader title="Audit trail" description="Append-only, SHA-256 hash-chained record of every system and human decision."
-        actions={<button className="btn-primary" onClick={async () => {
+        actions={<div className="flex flex-wrap gap-2">
+          <ExportButton path="/audit/export?format=json" filename="sentinels-audit-export.json" label="Export JSON (Verifiable)" />
+          <ExportButton path="/audit/export?format=csv" filename="sentinels-audit-export.csv" label="Export CSV" />
+          <button className="btn-primary" onClick={async () => {
           try { const r = await api.verifyAudit(); setVerify(r); reload(); }
           catch (e) { toast("error", e instanceof Error ? e.message : "Verification failed"); }
-        }}><ShieldCheck className="h-4 w-4" aria-hidden="true" /> Verify chain integrity</button>} />
+        }}><ShieldCheck className="h-4 w-4" aria-hidden="true" /> Verify chain integrity</button>
+        </div>} />
       {verify && (
         <div role="status" className={`mb-4 flex items-center gap-2 rounded-md border p-3 text-sm ${verify.valid ? "border-success/50" : "border-danger/50"}`}>
           {verify.valid ? <ShieldCheck className="h-4 w-4 text-success" aria-hidden="true" /> : <ShieldX className="h-4 w-4 text-danger" aria-hidden="true" />}

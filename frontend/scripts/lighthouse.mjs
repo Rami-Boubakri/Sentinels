@@ -10,7 +10,7 @@ const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const USER = process.env.LH_USER ?? "admin";
 const PASSWORD = process.env.DEMO_PASSWORD ?? "Sentinels!Demo2026";
 const MIN = { accessibility: 0.9, "best-practices": 0.9, seo: 0.9 };
-const PAGES = ["/dashboard", "/tickets", "/submit", "/audit", "/security"];
+const PAGES = ["/dashboard", "/tickets", "/customers", "/customers/CUST-SAM-003", "/submit", "/audit", "/security"];
 const OUT = process.env.LH_OUT ?? "lighthouse-results";
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: true, args: ["--no-sandbox"] });

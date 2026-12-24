@@ -1,6 +1,6 @@
 import { API_BASE } from "./config";
 import { clearSession, loadSession, notifySessionChange, saveSession, type Session } from "./session";
-import type { AuditEntry, EngineInfo, Page, PayloadAnalysis, QuarantineItem, Report, ReportContent, TicketDetail, TicketSummary, User, VerifyResult } from "./types";
+import type { AuditEntry, CustomerAnalytics, CustomerDossier, CustomerPage, EngineInfo, Page, PayloadAnalysis, QuarantineItem, Report, ReportContent, TicketDetail, TicketSummary, User, VerifyResult } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public detail?: unknown, public retryAfter?: number) {
@@ -96,6 +96,21 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
+/** Fetch a protected file export with the bearer token (and one silent refresh on 401). */
+export async function download(path: string, fallbackName: string): Promise<{ blob: Blob; name: string }> {
+  const session = loadSession();
+  let res = await send(path, { method: "GET" }, session?.token);
+  if (res.status === 401 && session) {
+    const renewed = await refreshSession();
+    if (renewed) res = await send(path, { method: "GET" }, renewed.token);
+    if (!renewed || res.status === 401) expireSession();
+  }
+  if (!res.ok) throw await toError(res);
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const match = /filename="?([^";]+)"?/.exec(disposition);
+  return { blob: await res.blob(), name: match?.[1] ?? fallbackName };
+}
+
 export const api = {
   login: async (username: string, password: string): Promise<TokenResponse> => {
     const res = await fetch(`${API_BASE}/auth/login`, {
@@ -139,6 +154,9 @@ export const api = {
   retry: (id: number) => request("/reports/" + id + "/retry", { method: "POST" }),
   edit: (id: number, content: ReportContent) =>
     request<Report>("/reports/" + id, { method: "PATCH", body: JSON.stringify({ content }) }),
+  customers: (params: URLSearchParams) => request<CustomerPage>(`/customers?${params}`),
+  customerAnalytics: () => request<CustomerAnalytics>("/customers/analytics/summary"),
+  customer: (id: string) => request<CustomerDossier>(`/customers/${encodeURIComponent(id)}`),
   unified: () => request<UnifiedStats>("/dashboards/unified"),
   department: (id: string) => request<DepartmentStats>(`/dashboards/department/${id}`),
   audit: (params: URLSearchParams) => request<Page<AuditEntry>>(`/audit?${params}`),
