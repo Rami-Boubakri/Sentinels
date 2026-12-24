@@ -26,3 +26,5 @@ Base: `/api/v1`. Interactive OpenAPI docs at `/docs`. All routes except `/auth/l
 | GET | /audit/verify | admin, auditor | chain + HMAC verification |
 | GET | /security/quarantine | admin | |
 | POST | /security/quarantine/{id}/release, /dismiss | admin | |
+| POST | /security/analyze-payload | admin, auditor, operator | Dry run of the three-layer defence. Body `{payload, metadata?}`; returns verdict, risk score, thresholds, latency, per-layer breakdown, matched rules and decoded artifacts. Nothing is stored. 60 requests/min per user (`RATE_LIMIT_PAYLOAD_LAB_PER_MINUTE`). |
+| GET | /security/engine-info | admin, auditor, operator | Engine version, layers, signature count, thresholds, de-obfuscators and baseline/holdout benchmark summary |

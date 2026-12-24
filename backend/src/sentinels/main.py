@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from sentinels import __version__
 from sentinels.api.openapi import build_openapi
@@ -47,6 +48,27 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID", "Retry-After"],
     )
+
+    @app.middleware("http")
+    async def reject_nul_bytes(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # PostgreSQL text cannot store NUL; reject it early instead of failing with a 500.
+        raw_path = request.scope.get("raw_path", b"") or b""
+        if b"%00" in raw_path.lower() or b"%00" in request.scope.get("query_string", b"").lower():
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "detail": [
+                        {
+                            "type": "value_error",
+                            "loc": ["query"],
+                            "msg": "NUL characters are not allowed in the URL",
+                        }
+                    ]
+                },
+            )
+        return await call_next(request)
 
     @app.middleware("http")
     async def request_context(

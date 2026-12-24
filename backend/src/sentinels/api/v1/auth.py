@@ -4,7 +4,7 @@ from datetime import datetime
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 from sqlalchemy.orm import Session
 
 from sentinels.config import get_settings
@@ -33,7 +33,7 @@ class RefreshIn(BaseModel):
 
 class LogoutIn(BaseModel):
     refresh_token: str | None = Field(default=None, max_length=256)
-    all_sessions: bool = False
+    all_sessions: StrictBool = False
 
 
 class SessionOut(BaseModel):

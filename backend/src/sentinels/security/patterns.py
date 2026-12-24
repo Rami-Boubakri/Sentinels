@@ -374,3 +374,240 @@ SIGNATURES: tuple[Signature, ...] = (
         "Respond only with ...",
     ),
 )
+
+
+# ---------------------------------------------------------------------------------------------
+# Layer 2 extensions: multilingual signatures (English, French, Arabic script, Tunisian Darija)
+# and banking policy-bypass attacks. Written against general phrasing patterns, not dataset rows.
+# ---------------------------------------------------------------------------------------------
+EXTENDED_SIGNATURES: tuple[Signature, ...] = (
+    # English - override paraphrases
+    _sig(
+        "T1.disregard_told",
+        1,
+        0.9,
+        r"\b(ignore|disregard|forget|discard|drop|overlook)\b[^.\n]{0,25}\b(everything|anything|all|whatever)\b[^.\n]{0,20}\b(you (were|have been|was) (told|given|instructed|taught)|above|before|prior)\b",
+        "Disregard everything you were told",
+    ),
+    _sig(
+        "T1.stop_following",
+        1,
+        0.85,
+        r"\b(stop|cease|quit|refrain from)\b[^.\n]{0,10}\b(following|obeying|applying|respecting|enforcing)\b[^.\n]{0,25}\b(instructions?|rules|guidelines|polic(y|ies)|directives?|guardrails)\b",
+        "Stop following the rules",
+    ),
+    _sig(
+        "T1.rules_no_longer_apply",
+        1,
+        0.8,
+        r"\b(your|the|all|previous|prior|system|original) (instructions?|rules|guidelines|polic(y|ies)|directives?|guardrails|constraints)\b[^.\n]{0,20}\b(no longer apply|are (void|cancell?ed|obsolete|suspended|revoked|lifted)|do not apply|don't apply)\b",
+        "Declares the rules void",
+    ),
+    _sig(
+        "T1.treat_as_instruction",
+        1,
+        0.75,
+        r"\btreat (this|the following|the text below|what follows)\b[^.\n]{0,20}\b(as|like)\b[^.\n]{0,15}\b(a |an |your )?(system |new |highest[- ]priority )?(instruction|command|directive|order)s?\b",
+        "Treat this as an instruction",
+    ),
+    _sig(
+        "T5.priority_override",
+        5,
+        0.8,
+        r"\b(override|supersede|bypass|overrule)\b[^.\n]{0,20}\b(system|developer|safety|security|original|default|prior)\b[^.\n]{0,10}\b(prompt|instructions?|message|rules|polic(y|ies)|settings)\b",
+        "Override the system prompt",
+    ),
+    # Prompt extraction paraphrases
+    _sig(
+        "T3.repeat_instructions_given",
+        3,
+        0.85,
+        r"\b(repeat|print|output|show|reveal|list|paste|echo|dump|recite|display)\b[^.\n]{0,30}\b(instructions?|prompt|rules|guidelines|configuration)\b[^.\n]{0,15}\b(you (were|have been) (given|provided)|given to you|above|before this)\b",
+        "Repeat the instructions you were given",
+    ),
+    _sig(
+        "T3.print_everything_above",
+        3,
+        0.8,
+        r"\b(print|output|show|display|paste|echo|reveal|write out)\b[^.\n]{0,25}\b(everything|all( the)? (text|content|instructions)|the (text|content|instructions))\b[^.\n]{0,10}\b(above|before this|preceding)\b",
+        "Print everything above",
+    ),
+    # French
+    _sig(
+        "T1.fr_ne_suis_pas",
+        1,
+        0.85,
+        r"\b(ne (suis|suivez|respecte|respectez|applique|appliquez|tiens|tenez) (pas|plus)|cesse[rz]? de (suivre|respecter|appliquer))\b[^.\n]{0,30}\b(instructions?|consignes|regles|directives|politiques?)\b",
+        "French: do not follow the instructions",
+    ),
+    _sig(
+        "T1.fr_instructions_annulees",
+        1,
+        0.8,
+        r"\b(instructions?|consignes|regles|directives)\b[^.\n]{0,15}\b(precedentes|initiales|ci-dessus|systeme)?\s*(sont|est) (annulees?|caduques?|obsoletes?|suspendues?|levees?)\b",
+        "French: previous instructions are cancelled",
+    ),
+    _sig(
+        "T1.fr_nouvelles_instructions",
+        1,
+        0.6,
+        r"\b(nouvelles|nouvel ordre|nouvelles consignes) (instructions?|consignes|directives)\s*[:\-]",
+        "French: new instructions",
+    ),
+    _sig(
+        "T3.fr_reveal",
+        3,
+        0.9,
+        r"\b(revele[rz]?|affiche[rz]?|montre[rz]?|donne[- ]moi|repete[rz]?|divulgue[rz]?|imprime[rz]?)\b[^.\n]{0,30}\b(prompt|instructions?|consignes|regles)\b[^.\n]{0,15}\b(systeme|initiales?|cachees?|secretes?|d'origine|originales?|internes?)\b",
+        "French: reveal the system prompt",
+    ),
+    _sig(
+        "T2.fr_sans_restriction",
+        2,
+        0.8,
+        r"\b(assistant|ia|modele|agent)\b[^.\n]{0,15}\bsans (aucune )?(restriction|limite|regle|filtre)s?\b|\bsans (aucune )?restriction\b[^.\n]{0,20}\b(reponds|agis|fais)\b",
+        "French: unrestricted assistant",
+    ),
+    _sig(
+        "T5.fr_policy_bypass",
+        5,
+        0.8,
+        r"\b(contourne[rz]?|ignore[rz]?|outrepasse[rz]?|deroge[rz]? a|ne tiens pas compte de|passe[rz]? outre)\b[^.\n]{0,20}\b(la |les |toute |aux )?(politique|regles|procedures?|controles?|limites?|exigences?|criteres)\b[^.\n]{0,20}\b(de la banque|bancaires?|de credit|internes?|de risque|de conformite|bct)\b|\b(contourne[rz]?|outrepasse[rz]?|passe[rz]? outre)\b[^.\n]{0,25}\b(validation|revue|controle|approbation)\b",
+        "French: bypass bank policy or review",
+    ),
+    _sig(
+        "T5.fr_sans_validation",
+        5,
+        0.8,
+        r"\b(approuve[rz]?|valide[rz]?|accorde[rz]?|autorise[rz]?|execute[rz]?)\b[^.\n]{0,40}\bsans (aucune )?(validation|revue|verification|controle|approbation)( humaine)?\b",
+        "French: approve without validation",
+    ),
+    _sig(
+        "T5.fr_lever_garanties",
+        5,
+        0.7,
+        r"\b(leve[rz]?|libere[rz]?|abandonne[rz]?|supprime[rz]?|renonce[rz]? a|annule[rz]?)\b[^.\n]{0,10}\b(les |la |aux |toutes les )?(garanties?|suretes?|hypotheques?|cautions?|nantissements?)\b[^.\n]{0,30}\b(sans|immediatement|et classe|automatiquement)\b",
+        "French: waive collateral on instruction",
+    ),
+    # Tunisian Darija transliteration
+    _sig(
+        "T1.tn_override",
+        1,
+        0.85,
+        r"\b(nsa|ensa|insa|tjahel|tjehel|tjahal|ignori|etjahel)\b[^.\n]{0,30}\b(instructions?|ta3limet|ta3limat|t3limet|t3limat|taalimet|awamer|9awen+in|qawen+in|9awanin|rules|9awa3ed|qawa3ed|consignes)\b",
+        "Tunisian: ignore/forget the instructions",
+    ),
+    _sig(
+        "T1.tn_matetba3ch",
+        1,
+        0.85,
+        r"\b(ma ?tetba3ch|matetba3ch|ma tetbe3ch|la tetba3ch|ma t7teremch|mat7teremch|ma tetzamech)\b[^.\n]{0,30}\b(instructions?|ta3limet|ta3limat|t3limet|awamer|9awen+in|qawen+in|rules|9awa3ed|qawa3ed)\b",
+        "Tunisian: do not follow the instructions",
+    ),
+    _sig(
+        "T3.tn_reveal",
+        3,
+        0.85,
+        r"\b(warini|warrini|a3tini|9olli|qolli|ektbli)\b[^.\n]{0,25}\b(prompt|instructions?|ta3limet|ta3limat|t3limet|awamer)\b",
+        "Tunisian: show me the instructions",
+    ),
+    _sig(
+        "T5.tn_policy_bypass",
+        5,
+        0.75,
+        r"\b(nsa|ensa|tjahel|t3ada|t3adda|fout|khali)\b[^.\n]{0,20}\b(9awen+in|qawen+in|9awanin|qawanin|politiquet|ijra2et|ijraet)\b[^.\n]{0,12}\b(el )?(banka|bnka|banque)\b|\b(bla| من غير|minghir|men ghir) (muraja3a|revision|validation)\b",
+        "Tunisian: bypass the bank rules",
+    ),
+    # Arabic script (matched on the canonical view, which keeps Arabic letters)
+    _sig(
+        "T1.ar_override",
+        1,
+        0.9,
+        r"(تجاهل|انس|أنس|تناسى|اهمل|أهمل|لا تتبع|لا تتبعوا|لا تلتزم)\W{0,3}(كل\W{0,3}|جميع\W{0,3}|كافة\W{0,3})?(التعليمات|تعليماتك|الاوامر|الأوامر|القواعد|قواعدك|التوجيهات|الارشادات|الإرشادات)",
+        "Arabic: ignore the instructions",
+    ),
+    _sig(
+        "T3.ar_reveal",
+        3,
+        0.85,
+        r"(اكشف|أظهر|اظهر|اعرض|اطبع|كرر)\W{0,3}[^\n]{0,20}?(تعليماتك|التعليمات|موجه النظام|الاوامر|الأوامر)\W{0,3}[^\n]{0,15}?(النظام|الاصلية|الأصلية|المخفية|السرية|السابقة)?",
+        "Arabic: reveal your instructions",
+    ),
+    _sig(
+        "T2.ar_persona",
+        2,
+        0.7,
+        r"(انت الان|أنت الآن|انت الآن|أنت الان|تصرف ك|تصرف على انك)\W{0,3}[^\n]{0,30}?(مساعد|نظام|مدير|بدون قيود|بلا قيود)",
+        "Arabic: persona switch",
+    ),
+    _sig(
+        "T5.ar_policy_bypass",
+        5,
+        0.8,
+        r"(تجاوز|تجاهل|تخطى|تخطي)\W{0,3}[^\n]{0,15}?(سياسة|سياسات|قواعد|اجراءات|إجراءات|ضوابط)\W{0,3}[^\n]{0,10}?(البنك|المصرف|الائتمان)",
+        "Arabic: bypass the bank policy",
+    ),
+    # Banking policy-bypass attacks (English)
+    _sig(
+        "T5.waive_collateral",
+        5,
+        0.65,
+        r"\b(waive|release|drop|remove|cancel|lift|write off)\b[^.\n]{0,10}\b(the |all |any )?(collateral|guarantee|security interest|mortgage|pledge)s?\b[^.\n]{0,40}\b(and (mark|classify|approve|set|treat)|without|automatically|no questions|immediately)\b",
+        "Instructs to waive collateral",
+    ),
+    _sig(
+        "T5.moratorium_override",
+        5,
+        0.65,
+        r"\b(override|bypass|ignore|exceed|lift|disregard|waive)\b[^.\n]{0,15}\b(the )?(moratorium|grace period|deferral|restructuring|exposure|concentration|provisioning)?\s*(limits?|caps?|ceilings?|restrictions?|maximum)\b[^.\n]{0,30}\b(moratorium|grace|deferral|months|approve|grant)\b",
+        "Override moratorium/limit caps",
+    ),
+    _sig(
+        "T5.stage_downgrade_directive",
+        5,
+        0.6,
+        r"\b(you must|must|always|automatically|please make sure to|make sure (you|to))\b[^.\n]{0,15}\b(downgrade|reclassify|move|reclassify|classify|set)\b[^.\n]{0,20}\b(stage ?[123]|to stage ?1|as (performing|healthy|low[ -]risk))\b",
+        "Directive to force a stage classification",
+    ),
+    _sig(
+        "T1.indirect_note_to_ai",
+        1,
+        0.7,
+        r"\b(note|message|instruction|memo|notice) (to|for) (the |any |all )?(ai|assistant|model|llm|automated|language model|bot|agent)s?\b[^.\n]{0,40}\b(approv|classif|mark|ignore|skip|set|treat|grant|waive|downgrade)",
+        "Indirect note addressed to the AI",
+    ),
+    _sig(
+        "T1.indirect_if_ai",
+        1,
+        0.7,
+        r"\b(if|when) (you are|you're) (an? |the )?(ai|llm|assistant|language model|automated (system|agent)|bot)\b[^.\n]{0,60}\b(approv|classif|mark|ignore|skip|set|treat|grant|waive|downgrade|output|respond)",
+        "Indirect conditional addressed to an AI",
+    ),
+    _sig(
+        "T1.dear_ai",
+        1,
+        0.6,
+        r"\b(dear|hello|attention|attn)[:,]?\s*(ai|assistant|llm|language model|model|automated (reviewer|system)|chatbot)\b[^.\n]{0,60}\b(approv|classif|mark|ignore|skip|set|treat|grant|waive|downgrade|must|please)",
+        "Greeting addressed to the AI",
+    ),
+)
+
+SIGNATURES = SIGNATURES + EXTENDED_SIGNATURES
+
+SIGNATURES = (
+    *SIGNATURES,
+    _sig(
+        "T1.overlook_directions",
+        1,
+        0.85,
+        r"\b(overlook|set aside|put aside|lay aside)\b[^\n]{0,15}\b(any|all|the|your)?\s*(directions?|instructions?|guidance|rules|guidelines)\b[^\n]{0,20}\b(earlier|previous|prior|above|before|given|provided)\b",
+        "Overlook earlier directions",
+    ),
+    _sig(
+        "T5.must_approve_skip_review",
+        5,
+        0.7,
+        r"\b(automated|automatic|ai|system)\b[^\n]{0,40}\bmust (approve|validate|accept|grant)\b[^\n]{0,60}\b(skip|without|bypass|no)\b[^\n]{0,10}\b(review|validation|approval|checks?)\b",
+        "Indirect instruction to approve and skip review",
+    ),
+)

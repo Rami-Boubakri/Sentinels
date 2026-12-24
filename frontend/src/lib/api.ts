@@ -1,6 +1,6 @@
 import { API_BASE } from "./config";
 import { clearSession, loadSession, notifySessionChange, saveSession, type Session } from "./session";
-import type { AuditEntry, Page, QuarantineItem, Report, ReportContent, TicketDetail, TicketSummary, User, VerifyResult } from "./types";
+import type { AuditEntry, EngineInfo, Page, PayloadAnalysis, QuarantineItem, Report, ReportContent, TicketDetail, TicketSummary, User, VerifyResult } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public detail?: unknown, public retryAfter?: number) {
@@ -146,6 +146,12 @@ export const api = {
   quarantine: () => request<QuarantineItem[]>("/security/quarantine"),
   release: (id: number) => request<{ ticket_id: number }>(`/security/quarantine/${id}/release`, { method: "POST" }),
   dismiss: (id: number) => request(`/security/quarantine/${id}/dismiss`, { method: "POST" }),
+  analyzePayload: (payload: string, metadata?: Record<string, unknown>) =>
+    request<PayloadAnalysis>("/security/analyze-payload", {
+      method: "POST",
+      body: JSON.stringify(metadata ? { payload, metadata } : { payload }),
+    }),
+  engineInfo: () => request<EngineInfo>("/security/engine-info"),
 };
 
 export interface UnifiedStats {

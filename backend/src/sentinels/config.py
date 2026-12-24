@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     rate_limit_user_per_minute: int = Field(default=10, ge=1)
     rate_limit_login_per_minute: int = Field(default=10, ge=1)
     injection_block_threshold: float = Field(default=0.5, gt=0, le=1)
+    rate_limit_payload_lab_per_minute: int = Field(default=60, ge=1)
     injection_classifier: str = ""  # optional "package.module:callable"
     max_details_length: int = 8000
 

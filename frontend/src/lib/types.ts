@@ -126,3 +126,57 @@ export interface QuarantineItem {
   released_ticket_id: number | null;
   created_at: string;
 }
+
+export interface DecodedArtifact {
+  field: string;
+  technique: string;
+  view: string;
+  detail: string;
+  decoded: string;
+}
+
+export interface LayerDetail {
+  field?: string;
+  signature?: string;
+  tier_name?: string;
+  view?: string;
+  excerpt?: string;
+  rule?: string;
+  weight?: number;
+  detail?: string;
+  technique?: string;
+}
+
+export interface LayerBreakdown {
+  layer: number;
+  name: string;
+  score: number;
+  triggered: boolean;
+  matched_rules: string[];
+  details: LayerDetail[];
+}
+
+export interface PayloadAnalysis {
+  verdict: "allow" | "block";
+  risk_score: number;
+  threshold: number;
+  heuristic_threshold: number;
+  latency_ms: number;
+  layers: LayerBreakdown[];
+  matched_rules: string[];
+  decoded_artifacts: DecodedArtifact[];
+  blocked_by: string[];
+  fields_scanned: number;
+}
+
+export interface EngineInfo {
+  engine_version: string;
+  layers: { layer: number; name: string; description: string; techniques: string[] }[];
+  signature_count: number;
+  signature_tiers: Record<string, string>;
+  signature_threshold: number;
+  heuristic_threshold: number;
+  supported_deobfuscators: string[];
+  classifier_enabled: boolean;
+  benchmark: Record<string, { samples: number; precision: number; recall: number; fpr: number; f1: number; p95_latency_ms: number }>;
+}
