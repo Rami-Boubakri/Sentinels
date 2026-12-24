@@ -143,7 +143,7 @@ test("SLA badges appear on dashboard, ticket list and ticket detail, with an SLA
     ]);
     await expect(page.getByRole("heading", { level: 1, name: "Tickets" })).toBeVisible();
     const empty = page.getByText("No tickets found");
-    const badges = page.locator("tbody tr span").filter({ hasText: /^SLA: / });
+    const badges = page.locator("tbody tr span:not(.sr-only)").filter({ hasText: /^SLA: / });
     await expect(badges.first().or(empty)).toBeVisible();
     const texts = await badges.allTextContents();
     if (texts.length === 0) await expect(empty).toBeVisible();
