@@ -28,8 +28,8 @@ jobs:
       DATABASE_URL: postgresql+psycopg://sentinels:sentinels@localhost:5432/sentinels_test
       TEST_DATABASE_URL: postgresql+psycopg://sentinels:sentinels@localhost:5432/sentinels_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
       - run: uv sync --frozen
@@ -46,8 +46,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -79,11 +79,11 @@ jobs:
       RATE_LIMIT_IP_PER_MINUTE: "1000"
       NEXT_PUBLIC_API_URL: http://localhost:8000
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -112,7 +112,7 @@ jobs:
       - name: Lighthouse (thresholds 90 for accessibility, best practices, SEO)
         working-directory: frontend
         run: CHROME_PATH=$(node -e "console.log(require('playwright-core').chromium.executablePath())") node scripts/lighthouse.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-artifacts
@@ -126,7 +126,7 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build images and start the stack
         run: docker compose up --build -d --wait --wait-timeout 300
       - name: Smoke test (login + one scenario)
