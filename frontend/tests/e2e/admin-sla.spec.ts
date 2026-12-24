@@ -158,8 +158,8 @@ test("SLA badges appear on dashboard, ticket list and ticket detail, with an SLA
     await setTheme(page, theme);
     await expectNoViolations(page);
   }
-  await page.goto("/tickets?sla=met");
-  await expect(page.getByLabel("SLA status")).toHaveValue("met");
+  await page.goto("/tickets?sla=on_track");
+  await expect(page.getByLabel("SLA status")).toHaveValue("on_track");
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(page.locator("tbody tr").first()).toBeVisible();
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);

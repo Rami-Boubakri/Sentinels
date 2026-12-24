@@ -44,11 +44,11 @@ test("customers list shows KPIs, charts and filters, and links to the 360 profil
   await expect(page.locator("tbody tr").first()).toContainText("CUST-SAM-003");
 
   await page.getByLabel("Search by name or customer ID").fill("");
-  // Stage 3 customers exist in the demo data; execution agents may reclassify stage 2 customers over time.
-  await page.getByLabel("IFRS 9 stage", { exact: true }).selectOption("3");
+  // Stage 1 customers always exist in the fresh demo seed data.
+  await page.getByLabel("IFRS 9 stage", { exact: true }).selectOption("1");
   await expect(page.locator("tbody tr").first()).toBeVisible();
-  await expect(page.locator("tbody tr").first().getByText(/^Stage 3$/)).toBeVisible();
-  for (const row of await page.locator("tbody tr").all()) await expect(row.getByText(/^Stage 3$/)).toBeVisible();
+  await expect(page.locator("tbody tr").first().getByText(/^Stage 1$/)).toBeVisible();
+  for (const row of await page.locator("tbody tr").all()) await expect(row.getByText(/^Stage 1$/)).toBeVisible();
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await page.getByLabel("Segment", { exact: true }).selectOption("TPME");
