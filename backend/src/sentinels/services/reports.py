@@ -151,13 +151,20 @@ def reject(db: Session, report: Report, user: Principal, reason: str, retry: boo
     )
 
 
-def edit(db: Session, report: Report, user: Principal, content: dict[str, Any]) -> Report:
+def edit(db: Session, report: Report, user: Principal, content: AgentReport | dict[str, Any]) -> Report:
     if report.status not in ALLOWED["edit"]:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Cannot edit a report in status '{report.status}'")
-    validated = AgentReport.model_validate(content)
+    validated = content if isinstance(content, AgentReport) else AgentReport.model_validate(content)
     if validated.action_type not in PROFILES[report.department_id].allowed_actions:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "action_type not allowed for this department"
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            [
+                {
+                    "type": "value_error",
+                    "loc": ["body", "content", "action_type"],
+                    "msg": "action_type not allowed for this department",
+                }
+            ],
         )
     before = {
         "action_type": report.action_type,

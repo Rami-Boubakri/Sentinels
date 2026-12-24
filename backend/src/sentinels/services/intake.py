@@ -111,7 +111,7 @@ def create_ticket(
 ) -> tuple[Ticket, list[str], float]:
     customer = db.get(Customer, event.customer_id)
     if customer is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown customer_id")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown customer_id")
     clean = sanitize_text(event.details, get_settings().max_details_length)
     ticket = Ticket(
         customer_id=customer.id,

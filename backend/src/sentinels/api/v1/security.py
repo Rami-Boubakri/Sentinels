@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from sentinels.core import audit
-from sentinels.core.deps import Principal, require_roles
+from sentinels.core.deps import DbId, Principal, require_roles
 from sentinels.db import get_db
 from sentinels.domain import QuarantineStatus, Role
 from sentinels.models import QuarantinedEvent
@@ -36,7 +36,7 @@ def _pending(db: Session, qid: int) -> QuarantinedEvent:
 
 
 @router.post("/quarantine/{qid}/dismiss", response_model=QuarantineOut)
-def dismiss(qid: int, db: Session = Depends(get_db), user: Principal = Depends(_admin)) -> QuarantinedEvent:
+def dismiss(qid: DbId, db: Session = Depends(get_db), user: Principal = Depends(_admin)) -> QuarantinedEvent:
     item = _pending(db, qid)
     item.status, item.reviewed_by = QuarantineStatus.DISMISSED, user.username
     audit.record(db, "quarantine_dismissed", "quarantine", qid, actor=user.username, actor_role=user.role)
@@ -45,7 +45,7 @@ def dismiss(qid: int, db: Session = Depends(get_db), user: Principal = Depends(_
 
 
 @router.post("/quarantine/{qid}/release", response_model=EventAccepted)
-def release(qid: int, db: Session = Depends(get_db), user: Principal = Depends(_admin)) -> EventAccepted:
+def release(qid: DbId, db: Session = Depends(get_db), user: Principal = Depends(_admin)) -> EventAccepted:
     """False positive: an admin releases the event into the pipeline (sanitised as usual)."""
     item = _pending(db, qid)
     event = EventSubmission.model_validate(item.payload)

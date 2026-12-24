@@ -5,6 +5,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from sentinels.schemas.agent import AgentReport
+
 
 class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -14,6 +16,8 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"  # noqa: S105
     expires_in: int
+    refresh_token: str | None = None
+    refresh_expires_in: int | None = None
     user: UserOut
 
 
@@ -104,7 +108,7 @@ class RejectIn(BaseModel):
 
 
 class EditIn(BaseModel):
-    content: dict[str, Any]
+    content: AgentReport
 
 
 class AuditOut(ORM):

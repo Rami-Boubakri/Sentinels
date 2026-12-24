@@ -1,10 +1,15 @@
 # API (v1)
 
-Base: `/api/v1`. Interactive OpenAPI docs at `/docs`. All routes except `/auth/token` and `/health` require `Authorization: Bearer <jwt>`.
+Base: `/api/v1`. Interactive OpenAPI docs at `/docs`. All routes except `/auth/login`, `/auth/token`, `/auth/refresh`, `/auth/logout` and `/health` require `Authorization: Bearer <jwt>`.
 
 | Method | Path | Roles | Notes |
 |---|---|---|---|
-| POST | /auth/token | public | form: username, password → access token |
+| POST | /auth/login | public | JSON `{username, password}` or form → access token + refresh token; sets `sentinels_refresh` httpOnly cookie. 401 bad credentials, 423 account locked (with `Retry-After`), 429 rate limited |
+| POST | /auth/token | public | OAuth2 form login (same behaviour as `/auth/login`) |
+| POST | /auth/refresh | refresh cookie or JSON `{refresh_token}` | rotates the refresh token and returns a new access token; replaying a rotated token revokes the token family (401) |
+| POST | /auth/logout | refresh cookie and/or bearer | revokes the current refresh token; JSON `{"all_sessions": true}` with bearer revokes all sessions; clears the cookie |
+| GET | /auth/sessions | any | active sessions of the caller (no tokens) |
+| DELETE | /auth/sessions/{id} | any (own sessions) | revoke one session; 204 |
 | GET | /auth/me | any | current principal |
 | POST | /events | admin, operator | `{source, customer_id, event_type, details, metadata?}`; 403 + quarantine_id if blocked, 429 when rate limited |
 | GET | /tickets | any (scoped) | paginated, filters: status, event_type, q |

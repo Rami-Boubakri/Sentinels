@@ -6,11 +6,13 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from sentinels import __version__
+from sentinels.api.openapi import build_openapi
 from sentinels.api.v1 import audit, auth, dashboards, events, reports, security, stream, tickets
 from sentinels.config import get_settings
 from sentinels.logging import configure_logging, get_logger, request_id_var
@@ -40,8 +42,8 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "PATCH"],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID", "Retry-After"],
     )
@@ -90,6 +92,11 @@ def create_app() -> FastAPI:
     app.include_router(stream.router, prefix=f"{prefix}/stream", tags=["Stream"])
     app.include_router(audit.router, prefix=f"{prefix}/audit", tags=["Audit"])
     app.include_router(security.router, prefix=f"{prefix}/security", tags=["Security"])
+
+    def openapi() -> dict[str, Any]:
+        return build_openapi(app)
+
+    app.openapi = openapi  # type: ignore[method-assign]
     return app
 
 

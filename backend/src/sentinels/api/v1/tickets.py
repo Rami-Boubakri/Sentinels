@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from sentinels.core.deps import Principal, get_current_user
+from sentinels.core.deps import DbId, Principal, get_current_user
 from sentinels.db import get_db
 from sentinels.models import Ticket
 from sentinels.schemas.api import TicketDetail, TicketSummary
@@ -22,7 +22,7 @@ class TicketPage(BaseModel):
 
 @router.get("", response_model=TicketPage)
 def list_tickets(
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=1_000_000),
     page_size: int = Query(25, ge=1, le=100),
     status_filter: str | None = Query(None, alias="status"),
     event_type: str | None = None,
@@ -41,7 +41,7 @@ def list_tickets(
 
 @router.get("/{ticket_id}", response_model=TicketDetail)
 def get_ticket(
-    ticket_id: int, db: Session = Depends(get_db), user: Principal = Depends(get_current_user)
+    ticket_id: DbId, db: Session = Depends(get_db), user: Principal = Depends(get_current_user)
 ) -> TicketDetail:
     ticket = db.get(Ticket, ticket_id)
     if ticket is None or not can_see_ticket(ticket, user):

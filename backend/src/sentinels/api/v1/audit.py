@@ -16,9 +16,9 @@ _oversight = require_roles(Role.ADMIN, Role.AUDITOR)
 
 @router.get("", response_model=AuditPage)
 def list_audit(
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=1_000_000),
     page_size: int = Query(50, ge=1, le=200),
-    ticket_id: int | None = None,
+    ticket_id: int | None = Query(None, ge=1, le=2_147_483_647),
     department_id: str | None = None,
     actor: str | None = None,
     event_type: str | None = None,

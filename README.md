@@ -119,7 +119,7 @@ All 32 screenshots (8 pages × light/dark × desktop/mobile) are in [docs/screen
 
 Backend, console, Docker stack, CI (lint, types, tests, e2e + axe, Lighthouse, Docker build and compose smoke test) and docs are in place. Open items:
 - The login page scores 86 on Lighthouse performance because it is the cold first load.
-- The rate limiter is in-process (see ADR 0003).
+- Rate limiting uses Redis when `REDIS_URL` is set (the Docker stack sets it) and falls back to the in-process window otherwise (see ADR 0005).
 
 ## License
 

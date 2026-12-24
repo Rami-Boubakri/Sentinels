@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ShieldCheck, Loader2 } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
+import { ApiError } from "@/lib/api";
 
 function LoginForm() {
   const { login } = useAuth();
@@ -27,7 +28,18 @@ function LoginForm() {
           await login(username, password);
           router.replace("/dashboard");
         } catch (err) {
-          setError(err instanceof Error ? err.message : "Sign-in failed");
+          if (err instanceof ApiError && err.status === 423) {
+            const minutes = err.retryAfter ? Math.max(1, Math.ceil(err.retryAfter / 60)) : null;
+            setError(
+              "Your account is temporarily locked after too many failed sign-in attempts." +
+                (minutes ? ` Try again in about ${minutes} minute${minutes > 1 ? "s" : ""}.` : " Please try again later.") +
+                " Contact your administrator if you need access sooner.",
+            );
+          } else if (err instanceof ApiError && err.status === 429) {
+            setError("Too many sign-in attempts from this location. Please wait a minute and try again.");
+          } else {
+            setError(err instanceof Error ? err.message : "Sign-in failed");
+          }
           setBusy(false);
         }
       }}

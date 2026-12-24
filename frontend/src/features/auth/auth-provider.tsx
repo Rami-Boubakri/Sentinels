@@ -2,9 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/api";
+import { api, refreshSession } from "@/lib/api";
 import { IDLE_TIMEOUT_MS } from "@/lib/config";
-import { clearSession, loadSession, saveSession, type Session } from "@/lib/session";
+import { clearSession, loadSession, notifySessionChange, onSessionChange, saveSession, type Session } from "@/lib/session";
 import type { Role } from "@/lib/types";
 
 interface AuthCtx {
@@ -16,23 +16,43 @@ interface AuthCtx {
 }
 
 const Ctx = createContext<AuthCtx | null>(null);
+/** Refresh the access token this long before it expires while the user is active. */
+const REFRESH_LEEWAY_MS = 60_000;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
 
+  useEffect(() => onSessionChange(setSession), []);
+
   useEffect(() => {
-    // Hydrate from sessionStorage after mount (not available during SSR).
+    // Hydrate from sessionStorage after mount (not available during SSR); if the access token is
+    // missing or expired, try the httpOnly refresh cookie before treating the user as signed out.
     const s = loadSession();
-    queueMicrotask(() => {
-      setSession(s);
+    if (s && s.expiresAt > Date.now()) {
+      queueMicrotask(() => {
+        setSession(s);
+        setReady(true);
+      });
+      return;
+    }
+    let cancelled = false;
+    refreshSession().then((renewed) => {
+      if (cancelled) return;
+      if (!renewed) clearSession();
+      setSession(renewed);
       setReady(true);
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const logout = useCallback((reason?: string) => {
+    void api.logout();
     clearSession();
+    notifySessionChange(null);
     setSession(null);
     router.replace(reason ? `/login?${reason}=1` : "/login");
   }, [router]);
@@ -44,15 +64,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSession(s);
   }, []);
 
-  // Idle timeout + hard token expiry.
+  // Idle timeout + proactive refresh before the access token expires.
   useEffect(() => {
     if (!session) return;
     let idle = setTimeout(() => logout("idle"), IDLE_TIMEOUT_MS);
     const reset = () => { clearTimeout(idle); idle = setTimeout(() => logout("idle"), IDLE_TIMEOUT_MS); };
     const events = ["mousedown", "keydown", "scroll", "touchstart"] as const;
     events.forEach((e) => window.addEventListener(e, reset, { passive: true }));
-    const hard = setTimeout(() => logout("expired"), Math.max(0, session.expiresAt - Date.now()));
-    return () => { clearTimeout(idle); clearTimeout(hard); events.forEach((e) => window.removeEventListener(e, reset)); };
+    const delay = Math.max(0, session.expiresAt - Date.now() - REFRESH_LEEWAY_MS);
+    const refreshTimer = setTimeout(() => {
+      refreshSession().then((renewed) => {
+        if (!renewed) logout("expired");
+      });
+    }, delay);
+    return () => { clearTimeout(idle); clearTimeout(refreshTimer); events.forEach((e) => window.removeEventListener(e, reset)); };
   }, [session, logout]);
 
   const value = useMemo<AuthCtx>(() => ({
