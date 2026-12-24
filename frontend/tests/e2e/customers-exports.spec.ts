@@ -43,18 +43,33 @@ test("customers list shows KPIs, charts and filters, and links to the 360 profil
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await expect(page.locator("tbody tr").first()).toContainText("CUST-SAM-003");
 
-  await page.getByLabel("Search by name or customer ID").fill("");
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/v1/customers") && !r.url().includes("search=") && r.ok()),
+    page.getByLabel("Search by name or customer ID").fill(""),
+  ]);
   // Stage 1 customers always exist in the fresh demo seed data.
-  await page.getByLabel("IFRS 9 stage", { exact: true }).selectOption("1");
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/v1/customers") && r.url().includes("stage=1") && r.ok()),
+    page.getByLabel("IFRS 9 stage", { exact: true }).selectOption("1"),
+  ]);
   await expect(page.locator("tbody tr").first()).toBeVisible();
   await expect(page.locator("tbody tr").first().getByText(/^Stage 1$/)).toBeVisible();
   for (const row of await page.locator("tbody tr").all()) await expect(row.getByText(/^Stage 1$/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await page.getByLabel("Segment", { exact: true }).selectOption("TPME");
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/v1/customers") && !r.url().includes("stage=") && r.ok()),
+    page.getByRole("button", { name: "Clear filters" }).click(),
+  ]);
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/v1/customers") && r.url().includes("segment=TPME") && r.ok()),
+    page.getByLabel("Segment", { exact: true }).selectOption("TPME"),
+  ]);
   await expect(page.locator("tbody tr").first()).toBeVisible();
   for (const row of await page.locator("tbody tr").all()) await expect(row).toContainText("TPME");
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/v1/customers") && !r.url().includes("segment=") && r.ok()),
+    page.getByRole("button", { name: "Clear filters" }).click(),
+  ]);
 
   await page.getByRole("link", { name: "Samir Logistics Group" }).focus();
   await page.keyboard.press("Enter");

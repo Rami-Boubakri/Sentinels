@@ -137,8 +137,10 @@ test("SLA badges appear on dashboard, ticket list and ticket detail, with an SLA
 
   const filter = page.getByLabel("SLA status");
   for (const [value, label] of [["breached", "Breached"], ["met", "Met"], ["on_track", "On track"], ["at_risk", "At risk"]] as const) {
-    await filter.selectOption(value);
-    await page.waitForLoadState("networkidle").catch(() => {});
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/v1/tickets") && r.url().includes("sla_status=" + value) && r.ok()),
+      filter.selectOption(value),
+    ]);
     await expect(page.getByRole("heading", { level: 1, name: "Tickets" })).toBeVisible();
     const empty = page.getByText("No tickets found");
     const badges = page.locator("tbody tr span").filter({ hasText: /^SLA: / });
@@ -147,7 +149,10 @@ test("SLA badges appear on dashboard, ticket list and ticket detail, with an SLA
     if (texts.length === 0) await expect(empty).toBeVisible();
     for (const t of texts) expect(t).toMatch(new RegExp("^SLA: " + label));
   }
-  await filter.selectOption("");
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/v1/tickets") && !r.url().includes("sla_status=") && r.ok()),
+    filter.selectOption(""),
+  ]);
 
   await page.locator("tbody tr").first().getByRole("link").first().click();
   await page.waitForURL(/\/tickets\/\d+$/);
