@@ -22,7 +22,7 @@ Password for every account: `Sentinels!Demo2026` (override with `SEED_DEMO_PASSW
 
 | Username | Role | Sees |
 |---|---|---|
-| admin | admin | everything, quarantine, audit |
+| admin | admin | everything, quarantine, Payload Lab, audit & exports, user management (`/admin/users`) |
 | operator | operator | submits events, unified dashboard |
 | auditor | auditor | read-only dashboards and audit verification |
 | risque, ggei, data, sfax, alm, garanties, recouvrement | department_worker | own department's tickets and reports; approve/reject |
@@ -43,7 +43,7 @@ Approving a report triggers the execution agent; anything outside policy (e.g. a
 
 ## Local development
 
-Requirements: Python 3.12 + [uv](https://docs.astral.sh/uv/), Node 22, PostgreSQL 16.
+Requirements: Python 3.12 + [uv](https://docs.astral.sh/uv/), Node 22, PostgreSQL 16, Redis 7 (optional; falls back to in-process rate limiting when `REDIS_URL` is unset).
 
 ```bash
 # backend
@@ -68,7 +68,7 @@ Load benchmark (20 concurrent users, 800 requests across `/health`, customers, t
 
 ## Architecture
 
-- **Gateway** (FastAPI): JWT auth (argon2, PyJWT), RBAC, rate limiting, strict input schema, three-layer prompt-injection defence, quarantine.
+- **Gateway** (FastAPI): JWT auth (argon2, PyJWT) with `httpOnly` refresh-token rotation, reuse-detection revocation and account lockout, RBAC, Redis-backed sliding-window rate limiting (with in-process fallback), strict input schema, three-layer prompt-injection defence, quarantine.
 - **Orchestrator**: routing matrix over 12 event types; agents in a stage run in parallel and later stages receive earlier findings.
 - **Analysis agents**: one per department (Risque, GGEI, Data, Sfax, ALM, Garanties, Recouvrement). Output must validate against a Pydantic schema; LLM failures are flagged as `analysis_failed`, never executed.
 - **Report state machine**: `pending_review → validated → executed | blocked`, `reject → reanalyzing`, retry, human edit; concurrent approvals return 409.
@@ -82,7 +82,7 @@ Details: [architecture](docs/architecture.md) · [threat model](docs/threat-mode
 
 ## Security controls
 
-Mapped to OWASP LLM Top 10, MITRE ATLAS and STRIDE in [docs/threat-model.md](docs/threat-model.md). CI runs ruff, mypy, pytest (Postgres service), frontend lint/typecheck/build; the security workflow runs bandit, pip-audit, npm audit, gitleaks and CodeQL. Dependabot covers uv, npm, Actions and Docker.
+Mapped to OWASP LLM Top 10, MITRE ATLAS and STRIDE in [docs/threat-model.md](docs/threat-model.md). CI runs ruff, mypy, pytest (Postgres service, 251 tests at 93% coverage), the red-team `--check` gate, frontend lint/typecheck/build, parallel Playwright + axe-core E2E, Lighthouse, and a Docker Compose smoke test; the security workflow runs bandit, pip-audit, npm audit, gitleaks and CodeQL. Dependabot runs grouped updates across uv, npm, Actions and Docker.
 
 ## Red-team metrics
 
@@ -105,7 +105,9 @@ Playwright end-to-end tests with axe-core (WCAG 2.0/2.1/2.2 A and AA) run in CI 
 |---|---|---|---|---|
 | /login | 86 | 100 | 100 | 100 |
 | /dashboard | 99 | 100 | 100 | 100 |
-| /tickets | 99 | 100 | 100 | 100 |
+| /tickets | 96–99 | 100 | 100 | 100 |
+| /customers | 91–99 | 100 | 100 | 100 |
+| /customers/CUST-SAM-003 | 97–98 | 100 | 100 | 100 |
 | /submit | 98 | 100 | 100 | 100 |
 | /audit | 97 | 100 | 100 | 100 |
 | /security | 97 | 100 | 100 | 100 |
@@ -126,7 +128,6 @@ All 32 screenshots (8 pages × light/dark × desktop/mobile) are in [docs/screen
 
 Backend, console, Docker stack, CI (lint, types, tests, e2e + axe, Lighthouse, Docker build and compose smoke test) and docs are in place. Open items:
 - The login page scores about 85–86 on Lighthouse performance under simulated throttling because it is the cold first load; the observed (unthrottled) load and a warm cache score 100.
-- Rate limiting uses Redis when `REDIS_URL` is set (the Docker stack sets it) and falls back to the in-process window otherwise (see ADR 0005).
 
 ## License
 
