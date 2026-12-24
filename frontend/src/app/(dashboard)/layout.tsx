@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Activity, Building2, LayoutDashboard, LogOut, Users, PlusCircle, ScrollText, ShieldAlert, Ticket } from "lucide-react";
+import { Activity, Building2, LayoutDashboard, LogOut, Users, PlusCircle, ScrollText, ShieldAlert, Ticket, UserCog } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
 import { ThemeToggle } from "@/features/theme";
 import { DEPARTMENTS, ROLE_LABELS } from "@/lib/format";
@@ -33,6 +33,7 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
     { href: "/submit", label: "Submit event", icon: PlusCircle, roles: ["admin", "operator"] },
     { href: "/audit", label: "Audit trail", icon: ScrollText, roles: ["admin", "auditor"] },
     { href: "/security", label: "Security", icon: ShieldAlert, roles: ["admin"] },
+    { href: "/admin/users", label: "Users", icon: UserCog, roles: ["admin"] },
   ];
   const items = nav.filter((n) => n.roles.includes(user.role));
 

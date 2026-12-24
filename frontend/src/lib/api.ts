@@ -1,6 +1,6 @@
 import { API_BASE } from "./config";
-import { clearSession, loadSession, notifySessionChange, saveSession, type Session } from "./session";
-import type { AuditEntry, CustomerAnalytics, CustomerDossier, CustomerPage, EngineInfo, Page, PayloadAnalysis, QuarantineItem, Report, ReportContent, TicketDetail, TicketSummary, User, VerifyResult } from "./types";
+import { clearSession, loadSession, notifySessionChange, saveSession, setSessionHint, type Session } from "./session";
+import type { AdminUser, AdminUserCreate, AdminUserUpdate, AuditEntry, CustomerAnalytics, CustomerDossier, CustomerPage, EngineInfo, Page, PayloadAnalysis, QuarantineItem, Report, ReportContent, TicketDetail, TicketSummary, User, VerifyResult } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public detail?: unknown, public retryAfter?: number) {
@@ -50,9 +50,11 @@ export function refreshSession(): Promise<Session | null> {
         const res = await fetch(`${API_BASE}/auth/refresh`, { method: "POST", credentials: "include", cache: "no-store" });
         if (!res.ok) {
           await res.arrayBuffer().catch(() => undefined); // drain the body so the request completes
+          if (res.status === 401) setSessionHint(false);
           return null;
         }
         const s = toSession((await res.json()) as TokenResponse);
+        setSessionHint(true);
         saveSession(s);
         notifySessionChange(s);
         return s;
@@ -170,6 +172,10 @@ export const api = {
       body: JSON.stringify(metadata ? { payload, metadata } : { payload }),
     }),
   engineInfo: () => request<EngineInfo>("/security/engine-info"),
+  users: () => request<AdminUser[]>("/users"),
+  createUser: (body: AdminUserCreate) => request<AdminUser>("/users", { method: "POST", body: JSON.stringify(body) }),
+  updateUser: (id: number, body: AdminUserUpdate) =>
+    request<AdminUser>("/users/" + id, { method: "PATCH", body: JSON.stringify(body) }),
 };
 
 export interface UnifiedStats {
@@ -180,6 +186,7 @@ export interface UnifiedStats {
   departments: { id: string; name: string; by_status: Record<string, number> }[];
   watchlist: number;
   quarantine_open: number;
+  sla?: { on_track: number; at_risk: number; breached: number; met: number };
 }
 
 export interface DepartmentStats {

@@ -9,7 +9,7 @@ import { subscribe } from "@/lib/sse";
 import { useAsync } from "@/features/use-async";
 import { useAuth } from "@/features/auth/auth-provider";
 import { ConfirmDialog, ErrorState, Skeleton, useToast } from "@/components/ui/feedback";
-import { Badge, RiskBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge, RiskBadge, SlaBadge, StatusBadge } from "@/components/ui/badge";
 import { DEPARTMENTS, EVENT_TYPES, formatDate, formatTnd, humanize, percent, ticketRef } from "@/lib/format";
 import type { Report, ReportContent } from "@/lib/types";
 import { ExportButton } from "@/features/exports/export-button";
@@ -117,6 +117,7 @@ export default function TicketPage() {
         <h1 className="text-2xl font-semibold">{ticketRef(data.id)}</h1>
         <StatusBadge status={data.status} />
         <RiskBadge level={data.highest_risk} />
+        <SlaBadge status={data.sla_status} remaining={data.sla_remaining_minutes} />
         <div className="flex flex-wrap gap-2" role="group" aria-label="Compliance exports">
           <ExportButton path={`/tickets/${data.id}/export?format=json`} filename={`sentinels-dossier-TKT-${String(data.id).padStart(4, "0")}.json`} label="Export JSON" />
           <ExportButton path={`/tickets/${data.id}/export?format=html`} filename={`sentinels-dossier-TKT-${String(data.id).padStart(4, "0")}.html`} label="Printable Dossier (HTML)" openInTab />

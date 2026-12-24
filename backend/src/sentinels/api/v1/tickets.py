@@ -11,7 +11,7 @@ from sentinels.core.deps import DbId, Principal, get_current_user
 from sentinels.db import get_db
 from sentinels.models import Ticket
 from sentinels.schemas.api import TicketDetail, TicketSummary
-from sentinels.services import exports
+from sentinels.services import exports, sla
 from sentinels.services.views import can_see_ticket, detail, summarize, ticket_query
 
 router = APIRouter()
@@ -30,6 +30,9 @@ def list_tickets(
     page_size: int = Query(25, ge=1, le=100),
     status_filter: str | None = Query(None, alias="status"),
     event_type: str | None = None,
+    sla_status: Literal["on_track", "at_risk", "breached", "met"] | None = Query(
+        None, description="Filter by derived SLA status"
+    ),
     db: Session = Depends(get_db),
     user: Principal = Depends(get_current_user),
 ) -> TicketPage:
@@ -38,6 +41,8 @@ def list_tickets(
         q = q.filter(Ticket.status == status_filter)
     if event_type:
         q = q.filter(Ticket.event_type == event_type)
+    if sla_status:
+        q = q.filter(sla.status_filter(sla_status))
     total = q.count()
     rows = q.order_by(Ticket.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
     return TicketPage(items=[summarize(t, user) for t in rows], total=total, page=page, page_size=page_size)

@@ -59,6 +59,9 @@ export interface TicketSummary {
   report_count: number;
   reviewed_count: number;
   highest_risk: string | null;
+  sla_due_at: string | null;
+  sla_status: "on_track" | "at_risk" | "breached" | "met";
+  sla_remaining_minutes: number | null;
 }
 
 export interface Customer {
@@ -269,4 +272,35 @@ export interface CustomerDossier {
   tickets: CustomerTicketRef[];
   reports: CustomerReportRef[];
   actions: CustomerActionRef[];
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  full_name: string;
+  role: Role;
+  department: string | null;
+  is_active: boolean;
+  failed_login_attempts: number;
+  locked_until: string | null;
+  is_locked: boolean;
+  active_sessions: number;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+export interface AdminUserCreate {
+  username: string;
+  password: string;
+  role: Role;
+  department?: string | null;
+  full_name?: string;
+}
+
+export interface AdminUserUpdate {
+  role?: Role;
+  department?: string | null;
+  is_active?: boolean;
+  unlock?: boolean;
+  new_password?: string;
 }

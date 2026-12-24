@@ -83,6 +83,9 @@ class TicketSummary(BaseModel):
     report_count: int
     reviewed_count: int
     highest_risk: str | None
+    sla_due_at: datetime | None = None
+    sla_status: str = "on_track"
+    sla_remaining_minutes: int | None = None
 
 
 class TicketDetail(TicketSummary):

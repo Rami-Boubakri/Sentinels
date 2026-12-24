@@ -42,3 +42,26 @@ export function onSessionChange(listener: Listener): () => void {
 export function notifySessionChange(s: Session | null): void {
   listeners.forEach((l) => l(s));
 }
+
+// Non-sensitive hint (no token) that a refresh cookie may exist. It lets the console skip the
+// refresh request for visitors who never signed in, so anonymous visits to /login produce no
+// failed request and no browser console error. The httpOnly cookie itself stays unreadable.
+const HINT_KEY = "sentinels.session-hint";
+
+export function hasSessionHint(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setSessionHint(present: boolean): void {
+  try {
+    if (present) window.localStorage.setItem(HINT_KEY, "1");
+    else window.localStorage.removeItem(HINT_KEY);
+  } catch {
+    // Storage unavailable (private mode restrictions): fall back to attempting a refresh.
+  }
+}

@@ -19,6 +19,7 @@ from sentinels.security.injection import scan_payload
 from sentinels.security.rate_limit import limiter
 from sentinels.security.sanitizer import sanitize_text
 from sentinels.security.validation import EventSubmission
+from sentinels.services.sla import compute_due
 
 log = get_logger(__name__)
 
@@ -122,6 +123,8 @@ def create_ticket(
     )
     db.add(ticket)
     db.flush()
+    # Column defaults are applied at flush; set the SLA deadline from the stored creation time.
+    ticket.sla_due_at = compute_due(ticket.created_at, ticket.event_type)
     db.add(
         InputEvent(
             ticket_id=ticket.id,

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useRouter } from "next/navigation";
 import { api, refreshSession } from "@/lib/api";
 import { IDLE_TIMEOUT_MS } from "@/lib/config";
-import { clearSession, loadSession, notifySessionChange, onSessionChange, saveSession, type Session } from "@/lib/session";
+import { clearSession, hasSessionHint, loadSession, notifySessionChange, onSessionChange, saveSession, setSessionHint, type Session } from "@/lib/session";
 import type { Role } from "@/lib/types";
 
 interface AuthCtx {
@@ -37,6 +37,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       return;
     }
+    if (!s && !hasSessionHint()) {
+      // Never signed in on this browser (or signed out): there is no refresh cookie to exchange,
+      // so skip the request instead of provoking a 401.
+      queueMicrotask(() => setReady(true));
+      return;
+    }
     let cancelled = false;
     refreshSession().then((renewed) => {
       if (cancelled) return;
@@ -51,6 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback((reason?: string) => {
     void api.logout();
+    setSessionHint(false);
     clearSession();
     notifySessionChange(null);
     setSession(null);
@@ -60,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (username: string, password: string) => {
     const res = await api.login(username, password);
     const s = { token: res.access_token, expiresAt: Date.now() + res.expires_in * 1000, user: res.user };
+    setSessionHint(true);
     saveSession(s);
     setSession(s);
   }, []);

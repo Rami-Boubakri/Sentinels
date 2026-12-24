@@ -14,7 +14,18 @@ from fastapi.responses import JSONResponse
 
 from sentinels import __version__
 from sentinels.api.openapi import build_openapi
-from sentinels.api.v1 import audit, auth, customers, dashboards, events, reports, security, stream, tickets
+from sentinels.api.v1 import (
+    audit,
+    auth,
+    customers,
+    dashboards,
+    events,
+    reports,
+    security,
+    stream,
+    tickets,
+    users,
+)
 from sentinels.config import get_settings
 from sentinels.logging import configure_logging, get_logger, request_id_var
 from sentinels.orchestrator import pipeline
@@ -114,6 +125,7 @@ def create_app() -> FastAPI:
     app.include_router(stream.router, prefix=f"{prefix}/stream", tags=["Stream"])
     app.include_router(customers.router, prefix=f"{prefix}/customers", tags=["Customers"])
     app.include_router(audit.router, prefix=f"{prefix}/audit", tags=["Audit"])
+    app.include_router(users.router, prefix=f"{prefix}/users", tags=["Users"])
     app.include_router(security.router, prefix=f"{prefix}/security", tags=["Security"])
 
     def openapi() -> dict[str, Any]:

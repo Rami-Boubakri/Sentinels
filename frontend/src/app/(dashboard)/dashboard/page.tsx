@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { useAsync } from "@/features/use-async";
 import { Distribution, PageHeader, Stat } from "@/components/ui/stat";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
+import { SlaBadge } from "@/components/ui/badge";
 import { DEPARTMENTS } from "@/lib/format";
 
 export default function DashboardPage() {
@@ -23,6 +24,29 @@ export default function DashboardPage() {
             <Stat label="Watchlist" value={data.watchlist} hint="Customers under monitoring" />
             <Stat label="Quarantined inputs" value={data.quarantine_open} hint="Blocked by the security layer" />
           </section>
+          {data.sla && (
+            <section aria-labelledby="sla-heading" className="card p-4">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="sla-heading" className="text-sm font-semibold">SLA compliance</h2>
+                <p className="text-xs text-muted-foreground">Deadlines: 4 h for defaults, 24 h for early warnings, 48 h otherwise.</p>
+              </div>
+              <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                {([
+                  ["on_track", "/tickets?sla=on_track"],
+                  ["at_risk", "/tickets?sla=at_risk"],
+                  ["breached", "/tickets?sla=breached"],
+                  ["met", "/tickets?sla=met"],
+                ] as const).map(([key, href]) => (
+                  <li key={key}>
+                    <Link href={href} className="flex items-center justify-between gap-2 rounded-md border border-border p-3 hover:bg-muted">
+                      <SlaBadge status={key} />
+                      <span className="text-xl font-semibold tabular-nums">{data.sla?.[key] ?? 0}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="grid gap-4 lg:grid-cols-2">
             <div className="card p-4">
               <h2 className="mb-3 text-sm font-semibold">Risk distribution of agent reports</h2>

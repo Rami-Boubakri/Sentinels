@@ -21,6 +21,7 @@ class Ticket(Base):
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+    sla_due_at: Mapped[datetime | None] = mapped_column(nullable=True, index=True)
 
     customer = relationship("Customer", lazy="joined")
     reports = relationship("Report", back_populates="ticket", order_by="Report.id")

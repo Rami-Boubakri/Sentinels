@@ -64,6 +64,8 @@ Tests use their own database (`TEST_DATABASE_URL`, default `sentinels_test`; the
 
 Smoke-test a running stack: `python3 scripts/docker_smoke.py`. Submit the five demo scenarios: `python3 scripts/demo_scenarios.py`.
 
+Load benchmark (20 concurrent users, 800 requests across `/health`, customers, tickets and the Payload Lab): `cd backend && uv run python scripts/load_test.py --users 20 --requests 800`. It prints success rate, throughput and p50/p95/p99 latency per endpoint.
+
 ## Architecture
 
 - **Gateway** (FastAPI): JWT auth (argon2, PyJWT), RBAC, rate limiting, strict input schema, three-layer prompt-injection defence, quarantine.
@@ -74,7 +76,7 @@ Smoke-test a running stack: `python3 scripts/docker_smoke.py`. Submit the five d
 - **Audit**: SHA-256 hash chain with optional HMAC, real human actor on every decision, `GET /api/v1/audit/verify`.
 - **Compliance exports**: verifiable audit bundles (JSON with `bundle_sha256`, CSV with formula-injection neutralisation) and ticket dossiers (JSON with `dossier_sha256`, printable HTML with strict escaping and CSP). Every export is itself audited.
 - **Customer 360**: portfolio exposure by IFRS 9 stage, segment and region, collateral coverage, derived DPD, and per-customer dossiers linking tickets, department reports and execution actions.
-- **Console** (Next.js 16): login, role-aware navigation, unified and per-department dashboards, ticket review with live SSE updates, customer 360 risk profiles and portfolio analytics, audit trail with chain verification and verifiable JSON/CSV exports, ticket compliance dossiers (JSON and printable HTML), quarantine triage, red-team Payload Lab, light/dark themes, idle timeout, CSP and security headers.
+- **Console** (Next.js 16): login, role-aware navigation, unified and per-department dashboards, ticket review with live SSE updates, customer 360 risk profiles and portfolio analytics, audit trail with chain verification and verifiable JSON/CSV exports, ticket compliance dossiers (JSON and printable HTML), quarantine triage, red-team Payload Lab, admin user management (`/admin/users`: create users, change roles, enable/disable, unlock and reset passwords), SLA badges and filters on dashboards and tickets, light/dark themes, idle timeout, CSP and security headers.
 
 Details: [architecture](docs/architecture.md) · [threat model](docs/threat-model.md) · [API](docs/api.md) · [decisions](docs/decisions/).
 
@@ -123,7 +125,7 @@ All 32 screenshots (8 pages × light/dark × desktop/mobile) are in [docs/screen
 ## Project status
 
 Backend, console, Docker stack, CI (lint, types, tests, e2e + axe, Lighthouse, Docker build and compose smoke test) and docs are in place. Open items:
-- The login page scores 86 on Lighthouse performance because it is the cold first load.
+- The login page scores about 85–86 on Lighthouse performance under simulated throttling because it is the cold first load; the observed (unthrottled) load and a warm cache score 100.
 - Rate limiting uses Redis when `REDIS_URL` is set (the Docker stack sets it) and falls back to the in-process window otherwise (see ADR 0005).
 
 ## License
