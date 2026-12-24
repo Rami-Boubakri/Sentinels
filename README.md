@@ -82,7 +82,7 @@ Details: [architecture](docs/architecture.md) · [threat model](docs/threat-mode
 
 ## Security controls
 
-Mapped to OWASP LLM Top 10, MITRE ATLAS and STRIDE in [docs/threat-model.md](docs/threat-model.md). CI runs ruff, mypy, pytest (Postgres service, 251 tests at 93% coverage), the red-team `--check` gate, frontend lint/typecheck/build, parallel Playwright + axe-core E2E, Lighthouse, and a Docker Compose smoke test; the security workflow runs bandit, pip-audit, npm audit, gitleaks and CodeQL. Dependabot runs grouped updates across uv, npm, Actions and Docker.
+Mapped to OWASP LLM Top 10, MITRE ATLAS and STRIDE in [docs/threat-model.md](docs/threat-model.md). CI runs ruff, mypy, pytest (Postgres service, 251 tests at 93% coverage), the red-team `--check` gate, frontend lint/typecheck/build, parallel Playwright + axe-core E2E, Lighthouse, and a Docker Compose smoke test; the security workflow runs bandit, pip-audit, npm audit, gitleaks and CodeQL.
 
 ## Red-team metrics
 
