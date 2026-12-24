@@ -39,3 +39,31 @@ export function RiskBadge({ level }: { level: string | null }) {
     </Badge>
   );
 }
+
+export type SlaStatus = "on_track" | "at_risk" | "breached" | "met";
+
+const SLA_LABEL: Record<SlaStatus, string> = { on_track: "On track", at_risk: "At risk", breached: "Breached", met: "Met" };
+const SLA_TONE: Record<SlaStatus, keyof typeof TONES> = { on_track: "success", at_risk: "warning", breached: "danger", met: "info" };
+
+/** Formats minutes as e.g. "3 h 05 min" or "2 d 4 h". */
+export function formatSlaRemaining(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined) return "";
+  const abs = Math.abs(minutes);
+  const d = Math.floor(abs / 1440);
+  const h = Math.floor((abs % 1440) / 60);
+  const m = abs % 60;
+  const text = d > 0 ? d + " d " + h + " h" : h > 0 ? h + " h " + String(m).padStart(2, "0") + " min" : m + " min";
+  return minutes < 0 ? text + " overdue" : text + " left";
+}
+
+export function SlaBadge({ status, remaining }: { status: string | null | undefined; remaining?: number | null }) {
+  if (!status || !(status in SLA_LABEL)) return <span className="text-muted-foreground">—</span>;
+  const s = status as SlaStatus;
+  const detail = s === "met" ? "" : formatSlaRemaining(remaining);
+  return (
+    <Badge tone={SLA_TONE[s]}>
+      <span className="sr-only">SLA: </span>{SLA_LABEL[s]}
+      {detail && <span className="font-normal opacity-90">· {detail}</span>}
+    </Badge>
+  );
+}

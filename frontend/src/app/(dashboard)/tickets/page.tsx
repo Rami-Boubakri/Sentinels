@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { useAsync } from "@/features/use-async";
 import { PageHeader } from "@/components/ui/stat";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
-import { RiskBadge, StatusBadge } from "@/components/ui/badge";
+import { RiskBadge, SlaBadge, StatusBadge } from "@/components/ui/badge";
 import { EVENT_TYPES, formatDate, ticketRef } from "@/lib/format";
 import type { TicketSummary } from "@/lib/types";
 
@@ -19,14 +19,21 @@ export default function TicketsPage() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [eventType, setEventType] = useState("");
+  // Deep link from the dashboard SLA cards, e.g. /tickets?sla=breached
+  const [sla, setSla] = useState(() => {
+    if (typeof window === "undefined") return "";
+    const v = new URLSearchParams(window.location.search).get("sla") ?? "";
+    return ["on_track", "at_risk", "breached", "met"].includes(v) ? v : "";
+  });
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "id", dir: -1 });
   const { data, error, loading, reload } = useAsync(() => {
     const p = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
     if (status) p.set("status", status);
     if (eventType) p.set("event_type", eventType);
+    if (sla) p.set("sla_status", sla);
     return api.tickets(p);
-  }, [page, status, eventType]);
+  }, [page, status, eventType, sla]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -67,6 +74,16 @@ export default function TicketsPage() {
             {Object.entries(EVENT_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </div>
+        <div className="w-full sm:w-auto">
+          <label htmlFor="sla" className="mb-1 block text-xs font-medium text-muted-foreground">SLA status</label>
+          <select id="sla" className="input w-full sm:w-44" value={sla} onChange={(e) => { setSla(e.target.value); setPage(1); }}>
+            <option value="">All SLA statuses</option>
+            <option value="on_track">On track</option>
+            <option value="at_risk">At risk</option>
+            <option value="breached">Breached</option>
+            <option value="met">Met</option>
+          </select>
+        </div>
       </div>
       {error && <ErrorState message={error} onRetry={reload} />}
       {loading && !data && <Skeleton className="h-64" />}
@@ -75,7 +92,7 @@ export default function TicketsPage() {
         <div className="card overflow-x-auto">
           <table className="table-base">
             <caption className="sr-only">Tickets, page {page} of {pages}</caption>
-            <thead><tr>{header("id", "Ticket")}{header("customer_name", "Customer")}<th scope="col" className="hidden md:table-cell">Event</th>{header("highest_risk", "Risk")}<th scope="col" className="hidden text-right lg:table-cell">Reviewed</th>{header("status", "Status", "hidden md:table-cell")}<th scope="col" className="hidden md:table-cell">Created</th></tr></thead>
+            <thead><tr>{header("id", "Ticket")}{header("customer_name", "Customer")}<th scope="col" className="hidden md:table-cell">Event</th>{header("highest_risk", "Risk")}<th scope="col" className="hidden text-right lg:table-cell">Reviewed</th>{header("status", "Status", "hidden md:table-cell")}<th scope="col">SLA</th><th scope="col" className="hidden lg:table-cell">Created</th></tr></thead>
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id}>
@@ -85,7 +102,8 @@ export default function TicketsPage() {
                   <td><div className="flex flex-col items-start gap-1"><RiskBadge level={t.highest_risk} /><span className="md:hidden"><StatusBadge status={t.status} /></span></div></td>
                   <td className="hidden text-right tabular-nums lg:table-cell">{t.reviewed_count}/{t.report_count}</td>
                   <td className="hidden md:table-cell"><StatusBadge status={t.status} /></td>
-                  <td className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{formatDate(t.created_at)}</td>
+                  <td><SlaBadge status={t.sla_status} remaining={t.sla_remaining_minutes} /></td>
+                  <td className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{formatDate(t.created_at)}</td>
                 </tr>
               ))}
             </tbody>

@@ -44,7 +44,7 @@ class EventSubmission(BaseModel):
     source: Literal["dashboard", "api", "core_banking", "demo"] = "api"
     customer_id: str = Field(pattern=r"^[A-Z0-9][A-Z0-9-]{2,31}$")
     event_type: EventType
-    details: str = Field(min_length=20, max_length=8000)
+    details: str = Field(min_length=20, max_length=8000, pattern=r"^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$")
     metadata: dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("details")

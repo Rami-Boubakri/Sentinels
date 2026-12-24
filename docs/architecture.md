@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-Browser (Next.js console, JWT in sessionStorage)
+Browser (Next.js console, access JWT in sessionStorage, refresh token in httpOnly cookie)
    │  HTTPS, Bearer token, authenticated SSE (fetch stream)
    ▼
 FastAPI gateway (backend/src/sentinels)

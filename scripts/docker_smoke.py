@@ -6,17 +6,39 @@ Usage: python3 scripts/docker_smoke.py [--api http://localhost:8000] [--web http
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import time
 import urllib.parse
-import urllib.request
+
+
+def open_http(
+    url: str, data: bytes | None = None, headers: dict[str, str] | None = None, timeout: float = 30
+):
+    """Open an http(s) URL only; any other scheme (e.g. file://) is rejected before connecting."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError(f"Only http:// and https:// URLs are supported: {url!r}")
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    conn_cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+    conn = conn_cls(parts.hostname, port, timeout=timeout)
+    path = parts.path or "/"
+    if parts.query:
+        path += "?" + parts.query
+    conn.request("POST" if data is not None else "GET", path, body=data, headers=headers or {})
+    return conn, conn.getresponse()
 
 
 def req(url: str, data: bytes | None = None, headers: dict[str, str] | None = None) -> dict:
-    r = urllib.request.Request(url, data=data, headers=headers or {}, method="POST" if data else "GET")
-    with urllib.request.urlopen(r, timeout=30) as res:  # noqa: S310 - local URLs only
+    conn, res = open_http(url, data, headers)
+    try:
+        if res.status >= 400:
+            raise OSError(f"HTTP {res.status} from {url}")
         body = res.read()
-        return json.loads(body) if body and res.headers.get_content_type() == "application/json" else {"status": res.status}
+        ctype = (res.getheader("Content-Type") or "").split(";")[0].strip()
+        return json.loads(body) if body and ctype == "application/json" else {"status": res.status}
+    finally:
+        conn.close()
 
 
 def main() -> None:
@@ -34,10 +56,16 @@ def main() -> None:
     print("health:", req(a.api + "/health"))
     print("frontend /login:", req(a.web + "/login"))
     form = urllib.parse.urlencode({"username": "operator", "password": a.password}).encode()
-    token = req(a.api + "/api/v1/auth/token", form, {"Content-Type": "application/x-www-form-urlencoded"})["access_token"]
+    token = req(a.api + "/api/v1/auth/token", form, {"Content-Type": "application/x-www-form-urlencoded"})[
+        "access_token"
+    ]
     auth = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-    event = {"source": "dashboard", "customer_id": "CUST-XYZ-001", "event_type": "early_warning",
-             "details": "2 missed installments, 45 days past due, turnover down 35% over six months."}
+    event = {
+        "source": "dashboard",
+        "customer_id": "CUST-XYZ-001",
+        "event_type": "early_warning",
+        "details": "2 missed installments, 45 days past due, turnover down 35% over six months.",
+    }
     ticket_id = req(a.api + "/api/v1/events", json.dumps(event).encode(), auth)["ticket_id"]
     for _ in range(30):
         ticket = req(f"{a.api}/api/v1/tickets/{ticket_id}", headers=auth)
@@ -47,7 +75,9 @@ def main() -> None:
     assert ticket["reports"], "no agent reports produced"
     print(f"ticket {ticket_id}: {len(ticket['reports'])} reports, status {ticket['status']}")
     form = urllib.parse.urlencode({"username": "auditor", "password": a.password}).encode()
-    atok = req(a.api + "/api/v1/auth/token", form, {"Content-Type": "application/x-www-form-urlencoded"})["access_token"]
+    atok = req(a.api + "/api/v1/auth/token", form, {"Content-Type": "application/x-www-form-urlencoded"})[
+        "access_token"
+    ]
     verify = req(a.api + "/api/v1/audit/verify", headers={"Authorization": f"Bearer {atok}"})
     assert verify["valid"], verify
     print("audit chain:", verify)

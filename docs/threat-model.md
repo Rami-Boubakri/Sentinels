@@ -43,5 +43,5 @@ Trust boundaries: browser ↔ API, API ↔ LLM provider, LLM output ↔ executio
 ## Residual risks
 
 - Signature detection misses novel paraphrases (see `redteam-results.md`); human review is the backstop.
-- In-process rate limiter is per replica.
-- JWT in sessionStorage is readable by injected scripts; mitigated by a strict CSP and no third-party scripts.
+- Rate limiter is shared through Redis when configured; during a Redis outage it falls back to per-replica in-process counters.
+- The access JWT in sessionStorage is readable by injected scripts; mitigated by a strict CSP, no third-party scripts and a short lifetime. The refresh token is in an httpOnly cookie, rotated on every use, with reuse detection.

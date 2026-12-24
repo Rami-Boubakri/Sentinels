@@ -102,4 +102,4 @@ def test_dashboards_have_real_numbers(client, auth) -> None:  # type: ignore[no-
 
 
 def test_unknown_customer_rejected(client, auth) -> None:  # type: ignore[no-untyped-def]
-    assert submit(client, auth("operator"), "CUST-NOP-999", "early_warning", "x" * 40).status_code == 422
+    assert submit(client, auth("operator"), "CUST-NOP-999", "early_warning", "x" * 40).status_code == 404

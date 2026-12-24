@@ -12,6 +12,15 @@ services:
       interval: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build: ./backend
     env_file:
@@ -19,10 +28,13 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+psycopg://sentinels:sentinels@db:5432/sentinels
+      REDIS_URL: redis://redis:6379/0
       CORS_ORIGINS: http://localhost:3000
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       - "8000:8000"

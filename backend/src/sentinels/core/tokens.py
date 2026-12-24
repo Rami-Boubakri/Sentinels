@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -38,3 +40,16 @@ def decode_access_token(token: str) -> dict[str, Any]:
         issuer=settings.jwt_issuer,
         options={"require": ["exp", "iat", "sub", "aud", "iss"]},
     )
+
+
+def generate_refresh_token() -> str:
+    """Opaque 256-bit refresh token (URL-safe)."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_refresh_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_family_id() -> str:
+    return uuid.uuid4().hex

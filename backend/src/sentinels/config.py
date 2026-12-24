@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=30, ge=1, le=24 * 60)
     jwt_issuer: str = "sentinels"
     jwt_audience: str = "sentinels-console"
+    refresh_token_expire_hours: int = Field(default=8, ge=1, le=24 * 30)
+    refresh_cookie_name: str = "sentinels_refresh"
+    # None = auto (Secure flag only when APP_ENV=production, i.e. served over HTTPS).
+    refresh_cookie_secure: bool | None = None
+    max_failed_logins: int = Field(default=5, ge=1, le=100)
+    account_lockout_minutes: int = Field(default=15, ge=1, le=24 * 60)
+
+    # Rate limiting backend. Empty = in-process sliding window.
+    redis_url: str = ""
 
     # CORS / frontend
     # NoDecode: accept a plain comma-separated env value (CORS_ORIGINS=a,b) instead of requiring JSON.
@@ -50,6 +59,7 @@ class Settings(BaseSettings):
     rate_limit_user_per_minute: int = Field(default=10, ge=1)
     rate_limit_login_per_minute: int = Field(default=10, ge=1)
     injection_block_threshold: float = Field(default=0.5, gt=0, le=1)
+    rate_limit_payload_lab_per_minute: int = Field(default=60, ge=1)
     injection_classifier: str = ""  # optional "package.module:callable"
     max_details_length: int = 8000
 

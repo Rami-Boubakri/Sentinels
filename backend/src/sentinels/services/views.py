@@ -8,6 +8,7 @@ from sentinels.core.deps import Principal
 from sentinels.domain import RISK_ORDER, ReportStatus, RiskLevel
 from sentinels.models import Report, Ticket
 from sentinels.schemas.api import CustomerOut, ReportOut, TicketDetail, TicketSummary
+from sentinels.services.sla import sla_fields
 
 REVIEWED = {ReportStatus.VALIDATED, ReportStatus.EXECUTED, ReportStatus.BLOCKED}
 
@@ -39,6 +40,7 @@ def summarize(ticket: Ticket, user: Principal) -> TicketSummary:
         report_count=len(reports),
         reviewed_count=sum(r.status in REVIEWED for r in reports),
         highest_risk=_highest(reports),
+        **sla_fields(ticket),
     )
 
 

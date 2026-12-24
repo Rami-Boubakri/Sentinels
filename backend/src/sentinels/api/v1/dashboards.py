@@ -11,12 +11,21 @@ from sentinels.core.deps import Principal, get_current_user
 from sentinels.db import get_db
 from sentinels.domain import QuarantineStatus, ReportStatus, TicketStatus
 from sentinels.models import Action, Customer, QuarantinedEvent, Report, Ticket
+from sentinels.services import sla
+from sentinels.services.views import ticket_query
 
 router = APIRouter()
 
 
 def _counts(db: Session, column: Any, *filters: Any) -> dict[str, int]:
     return dict(db.query(column, func.count()).filter(*filters).group_by(column).all())
+
+
+def sla_summary(db: Session, user: Principal) -> dict[str, int]:
+    counts = dict.fromkeys(sla.SLA_STATUSES, 0)
+    for ticket in ticket_query(db, user).all():
+        counts[sla.sla_status(ticket)] += 1
+    return counts
 
 
 @router.get("/unified")
@@ -43,6 +52,7 @@ def unified(db: Session = Depends(get_db), user: Principal = Depends(get_current
         "risk_distribution": risk,
         "actions": actions,
         "departments": [{"id": d, "name": p.name, **{"by_status": per_dept[d]}} for d, p in PROFILES.items()],
+        "sla": sla_summary(db, user),
         "watchlist": db.query(Customer).filter(Customer.on_watchlist.is_(True)).count(),
         "quarantine_open": db.query(QuarantinedEvent)
         .filter(QuarantinedEvent.status == QuarantineStatus.QUARANTINED)

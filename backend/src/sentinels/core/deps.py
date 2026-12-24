@@ -4,15 +4,19 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Path, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from sentinels.db import get_db
 from sentinels.domain import Role
 from sentinels.models import User
+
+# Primary keys are 32-bit integers in PostgreSQL; reject out-of-range ids with 422 instead of a DB error.
+DbId = Annotated[int, Path(ge=1, le=2_147_483_647)]
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/token", auto_error=False)
 

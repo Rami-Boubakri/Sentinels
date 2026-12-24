@@ -1,26 +1,32 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useAsync } from "@/features/use-async";
 import { PageHeader } from "@/components/ui/stat";
 import { ConfirmDialog, EmptyState, ErrorState, Skeleton, useToast } from "@/components/ui/feedback";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
+import { PayloadLab } from "@/features/security/payload-lab";
 import type { QuarantineItem } from "@/lib/types";
 
-export default function SecurityPage() {
+type Tab = "quarantine" | "lab";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "quarantine", label: "Quarantine triage" },
+  { id: "lab", label: "Payload Lab" },
+];
+
+function QuarantineTriage() {
   const toast = useToast();
   const { data, error, loading, reload } = useAsync(() => api.quarantine(), []);
   const [pending, setPending] = useState<{ kind: "release" | "dismiss"; item: QuarantineItem } | null>(null);
   return (
     <>
-      <PageHeader title="Security quarantine" description="Submissions blocked by the prompt-injection defence, awaiting analyst triage." />
       {error && <ErrorState message={error} onRetry={reload} />}
       {loading && !data && <Skeleton className="h-64" />}
       {data && data.length === 0 && <EmptyState title="Nothing in quarantine">No blocked submissions.</EmptyState>}
       {data && data.length > 0 && (
-        <div className="card overflow-x-auto">
+        <div className="card overflow-x-auto" role="region" aria-label="Quarantined submissions" tabIndex={0}>
           <table className="table-base">
             <caption className="sr-only">Quarantined submissions</caption>
             <thead><tr><th scope="col">#</th><th scope="col">Received</th><th scope="col">Submitted by</th><th scope="col">Score</th><th scope="col">Detected techniques</th><th scope="col">Excerpt</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
@@ -58,11 +64,52 @@ export default function SecurityPage() {
           const { kind, item } = pending;
           setPending(null);
           try {
-            if (kind === "release") { const r = await api.release(item.id); toast("success", `Released as ticket #${r.ticket_id}`); }
+            if (kind === "release") { const r = await api.release(item.id); toast("success", "Released as ticket #" + r.ticket_id); }
             else { await api.dismiss(item.id); toast("success", "Submission dismissed"); }
           } catch (e) { toast("error", e instanceof Error ? e.message : "Action failed"); }
           reload();
         }} />
+    </>
+  );
+}
+
+export default function SecurityPage() {
+  const [tab, setTab] = useState<Tab>("quarantine");
+  const refs = useRef<Record<Tab, HTMLButtonElement | null>>({ quarantine: null, lab: null });
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
+    const idx = TABS.findIndex((t) => t.id === tab);
+    let next: number | null = null;
+    if (e.key === "ArrowRight") next = (idx + 1) % TABS.length;
+    if (e.key === "ArrowLeft") next = (idx - 1 + TABS.length) % TABS.length;
+    if (e.key === "Home") next = 0;
+    if (e.key === "End") next = TABS.length - 1;
+    if (next === null) return;
+    e.preventDefault();
+    const id = TABS[next].id;
+    setTab(id);
+    refs.current[id]?.focus();
+  }
+
+  return (
+    <>
+      <PageHeader title="Security" description="Triage submissions blocked by the prompt-injection defence and test payloads against the three-layer engine." />
+      <div role="tablist" aria-label="Security sections" className="mb-4 flex gap-1 overflow-x-auto border-b border-border">
+        {TABS.map((t) => (
+          <button key={t.id} ref={(el) => { refs.current[t.id] = el; }} type="button" role="tab" id={"tab-" + t.id}
+            aria-selected={tab === t.id} aria-controls={"panel-" + t.id} tabIndex={tab === t.id ? 0 : -1}
+            onClick={() => setTab(t.id)} onKeyDown={onKeyDown}
+            className={"-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium " + (tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="panel-quarantine" aria-labelledby="tab-quarantine" hidden={tab !== "quarantine"} tabIndex={0}>
+        {tab === "quarantine" && <QuarantineTriage />}
+      </div>
+      <div role="tabpanel" id="panel-lab" aria-labelledby="tab-lab" hidden={tab !== "lab"} tabIndex={0}>
+        {tab === "lab" && <PayloadLab />}
+      </div>
     </>
   );
 }

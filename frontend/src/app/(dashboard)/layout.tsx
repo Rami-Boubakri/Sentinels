@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Activity, Building2, LayoutDashboard, LogOut, PlusCircle, ScrollText, ShieldAlert, Ticket } from "lucide-react";
+import { Activity, Building2, LayoutDashboard, LogOut, Users, PlusCircle, ScrollText, ShieldAlert, Ticket, UserCog } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
 import { ThemeToggle } from "@/features/theme";
 import { DEPARTMENTS, ROLE_LABELS } from "@/lib/format";
@@ -29,9 +29,11 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
     { href: "/dashboard", label: "Overview", icon: LayoutDashboard, roles: ["admin", "operator", "auditor"] },
     ...(user.department_id ? [{ href: `/departments/${user.department_id}`, label: "My department", icon: Building2, roles: ["department_worker"] as Role[] }] : []),
     { href: "/tickets", label: "Tickets", icon: Ticket, roles: ["admin", "operator", "auditor", "department_worker"] },
+    { href: "/customers", label: "Customers", icon: Users, roles: ["admin", "operator", "auditor", "department_worker"] },
     { href: "/submit", label: "Submit event", icon: PlusCircle, roles: ["admin", "operator"] },
     { href: "/audit", label: "Audit trail", icon: ScrollText, roles: ["admin", "auditor"] },
     { href: "/security", label: "Security", icon: ShieldAlert, roles: ["admin"] },
+    { href: "/admin/users", label: "Users", icon: UserCog, roles: ["admin"] },
   ];
   const items = nav.filter((n) => n.roles.includes(user.role));
 

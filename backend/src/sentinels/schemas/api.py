@@ -5,6 +5,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from sentinels.schemas.agent import AgentReport
+
 
 class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -14,6 +16,8 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"  # noqa: S105
     expires_in: int
+    refresh_token: str | None = None
+    refresh_expires_in: int | None = None
     user: UserOut
 
 
@@ -79,6 +83,9 @@ class TicketSummary(BaseModel):
     report_count: int
     reviewed_count: int
     highest_risk: str | None
+    sla_due_at: datetime | None = None
+    sla_status: str = "on_track"
+    sla_remaining_minutes: int | None = None
 
 
 class TicketDetail(TicketSummary):
@@ -104,7 +111,7 @@ class RejectIn(BaseModel):
 
 
 class EditIn(BaseModel):
-    content: dict[str, Any]
+    content: AgentReport
 
 
 class AuditOut(ORM):
@@ -155,3 +162,64 @@ class QuarantineOut(ORM):
 
 
 TokenOut.model_rebuild()
+
+
+class PayloadAnalysisIn(BaseModel):
+    """Dry-run request for the Red-Team Payload Lab."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    payload: str = Field(min_length=1, max_length=8000, description="Text to analyse (not stored)")
+    metadata: dict[str, Any] | None = Field(
+        default=None, description="Optional metadata scanned like event metadata (keys and values)"
+    )
+
+
+class LayerBreakdownOut(BaseModel):
+    layer: int
+    name: str
+    score: float
+    triggered: bool
+    matched_rules: list[str]
+    details: list[dict[str, Any]]
+
+
+class PayloadAnalysisOut(BaseModel):
+    verdict: str = Field(description="allow or block")
+    risk_score: float = Field(ge=0, le=1)
+    threshold: float
+    heuristic_threshold: float
+    latency_ms: float
+    layers: list[LayerBreakdownOut]
+    matched_rules: list[str]
+    decoded_artifacts: list[dict[str, Any]]
+    blocked_by: list[str]
+    fields_scanned: int
+
+
+class EngineLayerInfo(BaseModel):
+    layer: int
+    name: str
+    description: str
+    techniques: list[str]
+
+
+class BenchmarkSplitOut(BaseModel):
+    samples: int
+    precision: float
+    recall: float
+    fpr: float
+    f1: float
+    p95_latency_ms: float
+
+
+class EngineInfoOut(BaseModel):
+    engine_version: str
+    layers: list[EngineLayerInfo]
+    signature_count: int
+    signature_tiers: dict[str, str]
+    signature_threshold: float
+    heuristic_threshold: float
+    supported_deobfuscators: list[str]
+    classifier_enabled: bool
+    benchmark: dict[str, BenchmarkSplitOut]
