@@ -1,6 +1,7 @@
 import pytest
+from pydantic import ValidationError
 
-from sentinels.config import Settings
+from sentinels.config import INSECURE_DEFAULT_SECRET, Settings
 
 
 @pytest.mark.parametrize(
@@ -14,3 +15,36 @@ from sentinels.config import Settings
 def test_cors_origins_from_env(monkeypatch: pytest.MonkeyPatch, raw: str, expected: list[str]) -> None:
     monkeypatch.setenv("CORS_ORIGINS", raw)
     assert Settings().cors_origins == expected
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t"])
+def test_blank_secret_key_falls_back_to_dev_default(monkeypatch: pytest.MonkeyPatch, blank: str) -> None:
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("SECRET_KEY", blank)
+    assert Settings().secret_key == INSECURE_DEFAULT_SECRET
+
+
+def test_explicit_secret_key_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SECRET_KEY", "a-real-secret-value-with-32-plus-chars")
+    assert Settings().secret_key == "a-real-secret-value-with-32-plus-chars"
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_production_rejects_blank_secret_key(monkeypatch: pytest.MonkeyPatch, blank: str) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("SECRET_KEY", blank)
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings()
+
+
+def test_production_rejects_dev_default_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("SECRET_KEY", INSECURE_DEFAULT_SECRET)
+    with pytest.raises(ValidationError, match="SECRET_KEY"):
+        Settings()
+
+
+def test_production_accepts_strong_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("SECRET_KEY", "p" * 48)
+    assert Settings().secret_key == "p" * 48

@@ -26,7 +26,7 @@ from sentinels.api.v1 import (
     tickets,
     users,
 )
-from sentinels.config import get_settings
+from sentinels.config import INSECURE_DEFAULT_SECRET, get_settings
 from sentinels.logging import configure_logging, get_logger, request_id_var
 from sentinels.orchestrator import pipeline
 
@@ -37,6 +37,10 @@ log = get_logger("sentinels.http")
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     log.info("starting", extra={"env": settings.app_env, "llm_provider": settings.resolved_llm_provider})
+    if settings.app_env != "production" and settings.secret_key == INSECURE_DEFAULT_SECRET:
+        log.warning(
+            "insecure development SECRET_KEY in use; set a random SECRET_KEY outside local development"
+        )
     yield
     pipeline.shutdown()
 

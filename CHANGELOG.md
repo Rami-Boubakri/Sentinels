@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.1] - 2026-12-29
+
+### Fixed
+- Login (`POST /api/v1/auth/token`) returned 500 when the Docker stack was started from a `.env` copied from `.env.example`, because the empty `SECRET_KEY=` was used as the JWT signing key. A blank or whitespace-only `SECRET_KEY` now falls back to the development default outside production, production still refuses the default or short keys, and the API logs a warning while the development default is in use.
+- The CI Docker smoke job now copies `.env.example` to `.env` before `docker compose up`, so it exercises the same configuration as the README quick start.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added

@@ -127,6 +127,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Create .env from the example (mirrors the README quick start)
+        run: cp .env.example .env
       - name: Build images and start the stack
         run: docker compose up --build -d --wait --wait-timeout 300
       - name: Smoke test (login + one scenario)

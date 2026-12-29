@@ -81,6 +81,15 @@ class Settings(BaseSettings):
             return [v.strip() for v in value.split(",") if v.strip()]
         return value
 
+    @field_validator("secret_key", mode="before")
+    @classmethod
+    def _blank_secret_uses_default(cls, value: object) -> object:
+        # `.env.example` ships `SECRET_KEY=`; an empty or whitespace-only value means "unset".
+        # Production still rejects the development default in `_production_guard`.
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return INSECURE_DEFAULT_SECRET
+        return value
+
     @model_validator(mode="after")
     def _production_guard(self) -> Settings:
         if self.app_env == "production":
