@@ -24,8 +24,8 @@ function formatProvider(provider: string, activeModel?: string): string {
 }
 
 function ReportCard({ report, canAct, activeModel, onAction }: { report: Report; canAct: boolean; activeModel?: string; onAction: (p: NonNullable<Pending>) => void }) {
-  const c = report.content;
-  const action = report.actions[0];
+  const c = report.content ?? {};
+  const action = (report.actions ?? [])[0];
   return (
     <article className="card p-4" aria-labelledby={`r${report.id}`}>
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -62,8 +62,8 @@ function ReportCard({ report, canAct, activeModel, onAction }: { report: Report;
       )}
       {canAct && (report.status === "pending_review" || report.status === "analysis_failed") && (
         <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3">
-          {report.status === "pending_review" && <button className="btn-success" onClick={() => onAction({ kind: "approve", report })}>Approve &amp; execute</button>}
-          {report.status === "pending_review" && <button className="btn-danger" onClick={() => onAction({ kind: "reject", report })}>Reject &amp; re-analyse</button>}
+          {report.status === "pending_review" && !report.llm_error && <button className="btn-success" onClick={() => onAction({ kind: "approve", report })}>Approve &amp; execute</button>}
+          {report.status === "pending_review" && !report.llm_error && <button className="btn-danger" onClick={() => onAction({ kind: "reject", report })}>Reject &amp; re-analyse</button>}
           {!report.llm_error && <button className="btn-secondary" onClick={() => onAction({ kind: "edit", report })}>Modify</button>}
           {report.status === "analysis_failed" && <button className="btn-secondary" onClick={() => onAction({ kind: "retry", report })}>Re-run analysis</button>}
         </div>

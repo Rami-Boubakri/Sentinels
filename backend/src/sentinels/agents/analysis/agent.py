@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -69,8 +70,13 @@ def build_user_prompt(context: dict[str, Any]) -> str:
     )
 
 
+_THINK_RE = re.compile(r"<think>.*?</think>", re.IGNORECASE | re.DOTALL)
+_FENCE_RE = re.compile(r"^\s*```(?:json)?\s*|\s*```\s*$", re.IGNORECASE)
+
+
 def parse_report(raw: str, profile: DepartmentProfile) -> AgentReport:
-    text = raw.strip()
+    text = _THINK_RE.sub("", raw).strip()
+    text = _FENCE_RE.sub("", text).strip()
     start, end = text.find("{"), text.rfind("}")
     if start == -1 or end <= start:
         raise ValueError("no JSON object in model output")

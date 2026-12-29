@@ -148,3 +148,51 @@ def test_health_reports_version_provider_and_model(client) -> None:  # type: ign
     assert body["version"] == "1.0.0"
     assert body["llm_provider"] == "mock"
     assert body["llm_model"] == "mock"
+
+
+def test_all_failed_reports_mark_ticket_failed_until_recovered(
+    client, auth, db, monkeypatch: pytest.MonkeyPatch
+) -> None:  # type: ignore[no-untyped-def]
+    from sentinels.agents.llm.base import LLMError, LLMRequest
+    from sentinels.agents.llm.mock import MockProvider
+
+    class AlwaysFailingProvider:
+        name = "groq"
+
+        def complete(self, _request: LLMRequest) -> str:
+            raise LLMError("Groq completion failed: HTTP 400 (json_validate_failed: bad json)")
+
+    monkeypatch.setattr("sentinels.orchestrator.pipeline.get_provider", lambda: AlwaysFailingProvider())
+    res = submit(
+        client,
+        auth("operator"),
+        "CUST-GFE-006",
+        "early_warning",
+        "Rating downgraded from BB to B- after Q3; DSCR fell below the 1.1 covenant.",
+    )
+    assert res.status_code == 202, res.text
+    ticket_id = res.json()["ticket_id"]
+
+    tkt = client.get(f"/api/v1/tickets/{ticket_id}", headers=auth("admin")).json()
+    assert tkt["status"] == "failed"
+    assert len(tkt["reports"]) >= 1
+    assert all(r["status"] == "analysis_failed" for r in tkt["reports"])
+    assert all("json_validate_failed" in (r["llm_error"] or "") for r in tkt["reports"])
+
+    # Cannot approve a failed report
+    first_rep = tkt["reports"][0]
+    assert (
+        client.post(f"/api/v1/reports/{first_rep['id']}/approve", headers=auth("admin"), json={}).status_code
+        == 409
+    )
+
+    # Retrying while provider still fails keeps ticket status = failed
+    assert client.post(f"/api/v1/reports/{first_rep['id']}/retry", headers=auth("admin")).status_code == 202
+    tkt_still_failed = client.get(f"/api/v1/tickets/{ticket_id}", headers=auth("admin")).json()
+    assert tkt_still_failed["status"] == "failed"
+
+    # Once provider recovers, retrying a failed report moves ticket to awaiting_review
+    monkeypatch.setattr("sentinels.orchestrator.pipeline.get_provider", lambda: MockProvider())
+    assert client.post(f"/api/v1/reports/{first_rep['id']}/retry", headers=auth("admin")).status_code == 202
+    tkt_recovered = client.get(f"/api/v1/tickets/{ticket_id}", headers=auth("admin")).json()
+    assert tkt_recovered["status"] == "awaiting_review"

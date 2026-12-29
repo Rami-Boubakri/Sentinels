@@ -65,3 +65,11 @@ export function setSessionHint(present: boolean): void {
     // Storage unavailable (private mode restrictions): fall back to attempting a refresh.
   }
 }
+
+/** Landing route for each role after sign-in or when visiting / or /dashboard. */
+export function defaultHomeForUser(user: User): string {
+  if (user.role === "department_worker") {
+    return user.department_id ? `/departments/${user.department_id}` : "/tickets";
+  }
+  return "/dashboard";
+}

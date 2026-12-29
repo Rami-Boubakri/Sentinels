@@ -144,7 +144,7 @@ Click **Submit event**.
 ### Step 6.2 — Department Worker: Approve (Executed) & Guardrail Block
 
 1. **Approval that executes cleanly:**
-   - Sign in as `garanties` / `Sentinels!Demo2026` (or `risque`), open **My department** → click your new ticket.
+   - Sign in as `garanties` / `Sentinels!Demo2026` (or `risque`): you land directly on your department workspace (`/departments/DIR_GARANTIES` or `/departments/DIR_RISQUE`; visiting `/dashboard` also redirects here automatically) → click your new ticket.
    - Click **Approve & execute** → confirm.
    - **Expected output:** Report status changes to `Executed` with a green card, e.g.:
      `Executed: Collateral top-up requested to reach 150.0% coverage` (with `Approved by garanties`).
@@ -163,7 +163,7 @@ Click **Submit event**.
 
 3. **Reject & Re-analyse / Re-run analysis recovery:**
    - Clicking **Reject & re-analyse** (requires a reason) triggers a new AI pass (`v2`, costs 1 Groq call).
-   - If a report ever enters `Analysis failed` (e.g., transient network or quota hiccup), the **Re-run analysis** button appears on that report card for the matching department worker or `admin`, calling `POST /api/v1/reports/{id}/retry` and recording a `report_retry` audit entry.
+   - If a report ever enters `Analysis failed` (e.g., transient network, quota, or upstream validation error), the alert surfaces the sanitized error code, **Approve & execute** is hidden, and the **Re-run analysis** button appears on that report card for the matching department worker or `admin`, calling `POST /api/v1/reports/{id}/retry` and recording a `report_retry` audit entry. If every report on a ticket fails, the ticket status is `Failed` (not `Awaiting review`) until a retry or manual edit recovers at least one report.
 
 ---
 

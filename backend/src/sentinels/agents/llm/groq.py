@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import random
+import re
 import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from typing import Any
 
 import httpx
 
@@ -18,7 +20,11 @@ log = get_logger(__name__)
 
 _RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 _MAX_RETRY_WAIT_SECONDS = 65.0
-_MAX_OUTPUT_TOKENS = 900
+_MAX_OUTPUT_TOKENS = 1500
+_SECRET_RE = re.compile(r"(?:gsk_[A-Za-z0-9_\-]+|Bearer\s+\S+)", re.IGNORECASE)
+_JSON_FALLBACK_REMINDER = (
+    "\nOutput ONLY a single valid JSON object with no markdown fences, commentary, or <think> tags."
+)
 
 _counter_lock = threading.Lock()
 _request_count = 0
@@ -47,7 +53,55 @@ def _inc_request_count() -> int:
 def estimate_tokens(request: LLMRequest, max_output_tokens: int = _MAX_OUTPUT_TOKENS) -> int:
     """Conservative token estimate (~3 chars/token + output budget) for TPM throttling."""
     prompt_chars = len(request.system_prompt) + len(request.user_prompt)
-    return max(64, prompt_chars // 3 + max_output_tokens)
+    return max(64, prompt_chars // 3 + min(max_output_tokens, 900))
+
+
+def _sanitize_error_text(value: object, limit: int = 160) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = _SECRET_RE.sub("[redacted]", value)
+    cleaned = " ".join(cleaned.split()).strip()
+    if not cleaned:
+        return None
+    return cleaned[:limit]
+
+
+def _extract_groq_error(resp: httpx.Response) -> tuple[str | None, str | None, str | None]:
+    """Extract sanitized (code, type, message) from a Groq JSON error response."""
+    try:
+        payload = resp.json()
+    except ValueError:
+        return None, None, None
+    if not isinstance(payload, dict):
+        return None, None, None
+    err = payload.get("error")
+    if isinstance(err, str):
+        return _sanitize_error_text(err, 64), None, None
+    if not isinstance(err, dict):
+        return None, None, None
+    code = _sanitize_error_text(err.get("code"), 64)
+    err_type = _sanitize_error_text(err.get("type"), 64)
+    message = _sanitize_error_text(err.get("message"), 160)
+    return code, err_type, message
+
+
+def _format_groq_error(
+    status_code: int, err_code: str | None, err_type: str | None, err_message: str | None
+) -> str:
+    label = err_code or err_type
+    if label and err_message:
+        return f"Groq completion failed: HTTP {status_code} ({label}: {err_message})"
+    if label:
+        return f"Groq completion failed: HTTP {status_code} ({label})"
+    if err_message:
+        return f"Groq completion failed: HTTP {status_code} ({err_message})"
+    return f"Groq completion failed: HTTP {status_code}"
+
+
+def _is_json_validate_error(err_code: str | None, err_message: str | None) -> bool:
+    if err_code and err_code.lower() == "json_validate_failed":
+        return True
+    return bool(err_message and "failed to validate json" in err_message.lower())
 
 
 class GroqThrottle:
@@ -93,7 +147,6 @@ class GroqThrottle:
                 self._paused_until = target
 
     def _wait_for_budget(self, estimated_tokens: int) -> None:
-        # Cap per-request cost at bucket capacity so a single large prompt never deadlocks.
         tok_cost = float(min(max(1, estimated_tokens), self.tpm))
         while True:
             with self._lock:
@@ -192,28 +245,43 @@ class GroqProvider:
             throttle=get_groq_throttle(s.groq_max_concurrency, s.groq_rpm, s.groq_tpm),
         )
 
-    def complete(self, request: LLMRequest) -> str:
-        body = {
+    def _build_body(self, request: LLMRequest, *, use_json_mode: bool = True) -> dict[str, Any]:
+        system_prompt = (
+            request.system_prompt if use_json_mode else request.system_prompt + _JSON_FALLBACK_REMINDER
+        )
+        body: dict[str, Any] = {
             "model": self._model,
             "temperature": 0.1,
-            "max_tokens": _MAX_OUTPUT_TOKENS,
-            "response_format": {"type": "json_object"},
+            "max_completion_tokens": _MAX_OUTPUT_TOKENS,
             "messages": [
-                {"role": "system", "content": request.system_prompt},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": request.user_prompt},
             ],
         }
+        if "qwen3" in self._model.lower():
+            body["reasoning_effort"] = "none"
+        if use_json_mode:
+            body["response_format"] = {"type": "json_object"}
+        return body
+
+    def _post(self, body: dict[str, Any], est_tokens: int) -> tuple[httpx.Response, int]:
+        if self._throttle is not None:
+            with self._throttle.acquire(est_tokens):
+                req_num = _inc_request_count()
+                return self._client.post("/chat/completions", json=body), req_num
+        req_num = _inc_request_count()
+        return self._client.post("/chat/completions", json=body), req_num
+
+    def complete(self, request: LLMRequest) -> str:
         est_tokens = estimate_tokens(request, _MAX_OUTPUT_TOKENS)
-        last_error: str = "unknown error"
-        for attempt in range(self._max_retries + 1):
+        last_error: str = "Groq completion failed: unknown error"
+        use_json_mode = True
+        json_fallback_used = False
+        attempt = 0
+        while attempt <= self._max_retries:
+            body = self._build_body(request, use_json_mode=use_json_mode)
             try:
-                if self._throttle is not None:
-                    with self._throttle.acquire(est_tokens):
-                        req_num = _inc_request_count()
-                        resp = self._client.post("/chat/completions", json=body)
-                else:
-                    req_num = _inc_request_count()
-                    resp = self._client.post("/chat/completions", json=body)
+                resp, req_num = self._post(body, est_tokens)
                 log.info(
                     "groq response",
                     extra={
@@ -225,7 +293,8 @@ class GroqProvider:
                     },
                 )
                 if resp.status_code in _RETRYABLE_STATUSES:
-                    last_error = f"HTTP {resp.status_code}"
+                    err_code, err_type, err_message = _extract_groq_error(resp)
+                    last_error = _format_groq_error(resp.status_code, err_code, err_type, err_message)
                     delay = _retry_delay(attempt, resp)
                     if self._throttle is not None and resp.status_code == 429:
                         self._throttle.penalize(delay)
@@ -234,26 +303,51 @@ class GroqProvider:
                         extra={
                             "attempt": attempt,
                             "status_code": resp.status_code,
+                            "error_code": err_code,
+                            "error_type": err_type,
+                            "error_message": err_message,
                             "retry_delay_s": round(delay, 2),
                         },
                     )
                     if attempt < self._max_retries:
                         time.sleep(delay)
+                        attempt += 1
                         continue
-                    raise LLMError(f"Groq completion failed: HTTP {resp.status_code}")
+                    raise LLMError(last_error)
                 if resp.status_code >= 400:
-                    # Non-retryable 4xx (e.g., 400/401/403/404): fail fast without wasting retries.
+                    err_code, err_type, err_message = _extract_groq_error(resp)
+                    formatted = _format_groq_error(resp.status_code, err_code, err_type, err_message)
                     log.warning(
                         "groq non-retryable response",
-                        extra={"attempt": attempt, "status_code": resp.status_code},
+                        extra={
+                            "attempt": attempt,
+                            "status_code": resp.status_code,
+                            "error_code": err_code,
+                            "error_type": err_type,
+                            "error_message": err_message,
+                        },
                     )
-                    raise LLMError(f"Groq completion failed: HTTP {resp.status_code}")
+                    if (
+                        resp.status_code == 400
+                        and not json_fallback_used
+                        and _is_json_validate_error(err_code, err_message)
+                    ):
+                        # Retry once without strict JSON mode so parse_report can extract/clean the JSON.
+                        json_fallback_used = True
+                        use_json_mode = False
+                        log.warning(
+                            "groq json_validate_failed; retrying once without response_format",
+                            extra={"department": request.department_id, "model": self._model},
+                        )
+                        continue
+                    raise LLMError(formatted)
                 return str(resp.json()["choices"][0]["message"]["content"])
             except LLMError:
                 raise
             except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-                last_error = type(exc).__name__
-                log.warning("groq request failed", extra={"attempt": attempt, "error": last_error})
+                last_error = f"Groq completion failed: {type(exc).__name__}"
+                log.warning("groq request failed", extra={"attempt": attempt, "error": type(exc).__name__})
                 if attempt < self._max_retries:
                     time.sleep(_retry_delay(attempt))
-        raise LLMError(f"Groq completion failed: {last_error}")
+                attempt += 1
+        raise LLMError(last_error)
