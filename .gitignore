@@ -10,6 +10,8 @@ __pycache__/
 *.db
 *.sqlite
 *.sqlite3
+dump.rdb
+**/dump.rdb
 
 # ---- Node / Next.js ----
 node_modules/
@@ -20,8 +22,8 @@ dist/
 
 # ---- Environment & secrets ----
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 *.pem
 *.key
 
@@ -54,6 +56,7 @@ htmlcov/
 playwright-report/
 test-results/
 .lighthouseci/
+frontend/lighthouse-results/
 *.tmp
 *.bak
 
@@ -64,4 +67,4 @@ CLAUDE.md
 # ---- Keep these (overrides above) ----
 !docs/
 !docs/**
-!.env.examplefrontend/lighthouse-results/
+!.env.example

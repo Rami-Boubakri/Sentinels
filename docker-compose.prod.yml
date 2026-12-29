@@ -1,0 +1,109 @@
+# Production-grade local stack override.
+# Usage:
+#   1) Generate .env.prod:
+#        Windows PowerShell: .\scripts\prod-setup.ps1
+#        Linux / macOS:      ./scripts/prod-setup.sh
+#   2) Start:
+#        docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod up --build -d --wait
+#
+# Notes on real deployments:
+#   - Terminate TLS at a reverse proxy (Caddy, Nginx, Envoy, or cloud ALB) in front of :3000 and :8000,
+#     and set CORS_ORIGINS / NEXT_PUBLIC_API_URL to your HTTPS origins.
+#   - On http://localhost, Chromium and Firefox treat localhost as a trustworthy origin so
+#     Secure; SameSite=Lax refresh cookies work between http://localhost:3000 and http://localhost:8000.
+#   - Backend runs with --workers 1 because SSE EventBroker, the background ThreadPoolExecutor pipeline,
+#     and the Groq free-tier client-side throttle are in-process. Multi-replica deployments should move
+#     SSE pub/sub and job dispatch to Redis Pub/Sub + a distributed worker queue.
+
+services:
+  db:
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sentinels
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/prod-setup.ps1 or scripts/prod-setup.sh first}
+      POSTGRES_DB: sentinels
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+
+  redis:
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    cpus: 0.5
+
+  backend:
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    cpus: 1.5
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && python -m sentinels.seeds && uvicorn sentinels.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers
+    environment:
+      APP_ENV: production
+      LOG_JSON: "true"
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+psycopg://sentinels:${POSTGRES_PASSWORD:?Run prod-setup first}@db:5432/sentinels
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:?Run prod-setup first}
+      AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:?Run prod-setup first}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+      GROQ_API_KEY: ${GROQ_API_KEY:?Set GROQ_API_KEY in .env.prod}
+      GROQ_MODEL: ${GROQ_MODEL:-qwen/qwen3.8-27b}
+      GROQ_MAX_CONCURRENCY: ${GROQ_MAX_CONCURRENCY:-1}
+      GROQ_RPM: ${GROQ_RPM:-6}
+      GROQ_TPM: ${GROQ_TPM:-6000}
+      SEED_PROFILE: ${SEED_PROFILE:-large}
+      SEED_RANDOM_SEED: ${SEED_RANDOM_SEED:-42}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Sentinels!Demo2026}
+      RATE_LIMIT_LOGIN_PER_MINUTE: ${RATE_LIMIT_LOGIN_PER_MINUTE:-10}
+      RATE_LIMIT_USER_PER_MINUTE: ${RATE_LIMIT_USER_PER_MINUTE:-10}
+      RATE_LIMIT_IP_PER_MINUTE: ${RATE_LIMIT_IP_PER_MINUTE:-30}
+      RATE_LIMIT_PAYLOAD_LAB_PER_MINUTE: ${RATE_LIMIT_PAYLOAD_LAB_PER_MINUTE:-60}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 25s
+
+  frontend:
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
