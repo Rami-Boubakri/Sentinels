@@ -10,7 +10,7 @@ import type { Role } from "@/lib/types";
 interface AuthCtx {
   session: Session | null;
   ready: boolean;
-  login: (u: string, p: string) => Promise<void>;
+  login: (u: string, p: string) => Promise<Session>;
   logout: (reason?: string) => void;
   hasRole: (...roles: Role[]) => boolean;
 }
@@ -70,6 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setSessionHint(true);
     saveSession(s);
     setSession(s);
+    return s;
   }, []);
 
   // Idle timeout + proactive refresh before the access token expires.

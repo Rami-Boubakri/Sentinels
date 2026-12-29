@@ -6,7 +6,8 @@ import { api } from "@/lib/api";
 import { useAsync } from "@/features/use-async";
 import { PageHeader } from "@/components/ui/stat";
 import { EmptyState, ErrorState, Skeleton, useToast } from "@/components/ui/feedback";
-import { formatDate, humanize } from "@/lib/format";
+import { auditEventLabel } from "@/lib/audit-labels";
+import { formatDate } from "@/lib/format";
 import type { VerifyResult } from "@/lib/types";
 import { ExportButton } from "@/features/exports/export-button";
 
@@ -60,7 +61,7 @@ export default function AuditPage() {
                 <tr key={e.id}>
                   <td className="tabular-nums text-muted-foreground">{e.id}</td>
                   <td className="whitespace-nowrap">{formatDate(e.created_at)}</td>
-                  <td className="font-medium">{humanize(e.event_type)}</td>
+                  <td className="font-medium">{auditEventLabel(e.event_type)}</td>
                   <td>{e.actor}<div className="text-xs text-muted-foreground">{e.actor_role}</div></td>
                   <td>{e.entity_type} #{e.entity_id}</td>
                   <td><code className="text-xs" title={e.hash}>{e.hash.slice(0, 12)}…</code></td>

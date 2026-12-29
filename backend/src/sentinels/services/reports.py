@@ -59,12 +59,21 @@ def _transition(db: Session, report: Report, verb: str, new_status: ReportStatus
     db.refresh(report)
 
 
-def refresh_ticket_status(db: Session, ticket: Ticket) -> None:
-    if ticket.status in (TicketStatus.ROUTING, TicketStatus.ANALYZING, TicketStatus.FAILED):
+def refresh_ticket_status(db: Session, ticket: Ticket, *, force: bool = False) -> None:
+    if not force and ticket.status in (TicketStatus.ROUTING, TicketStatus.ANALYZING):
+        return
+    if not ticket.reports:
         return
     statuses = {r.status for r in ticket.reports}
-    if ticket.reports and statuses <= set(TERMINAL_REPORT_STATUSES):
+    if statuses <= set(TERMINAL_REPORT_STATUSES):
         ticket.status = TicketStatus.CLOSED
+    elif statuses == {ReportStatus.ANALYSIS_FAILED}:
+        ticket.status = TicketStatus.FAILED
+    elif (
+        statuses <= {ReportStatus.ANALYSIS_FAILED, ReportStatus.REANALYZING}
+        and ReportStatus.REANALYZING in statuses
+    ):
+        ticket.status = TicketStatus.ANALYZING
     else:
         ticket.status = TicketStatus.AWAITING_REVIEW
 
@@ -143,6 +152,7 @@ def reject(db: Session, report: Report, user: Principal, reason: str, retry: boo
         department_id=report.department_id,
         details={"reason": reason},
     )
+    refresh_ticket_status(db, report.ticket, force=True)
     db.commit()
     broker.publish(
         "report_invalidated",
@@ -168,6 +178,7 @@ def edit(db: Session, report: Report, user: Principal, content: AgentReport | di
         )
     before = {
         "action_type": report.action_type,
+        "parameters": dict((report.content or {}).get("parameters") or {}),
         "risk_level": report.risk_level,
         "confidence": report.confidence,
     }
@@ -190,11 +201,13 @@ def edit(db: Session, report: Report, user: Principal, content: AgentReport | di
             "before": before,
             "after": {
                 "action_type": validated.action_type,
+                "parameters": validated.parameters.model_dump(mode="json"),
                 "risk_level": validated.risk_level,
                 "confidence": validated.confidence,
             },
         },
     )
+    refresh_ticket_status(db, report.ticket, force=True)
     db.commit()
     broker.publish(
         "report_modified",

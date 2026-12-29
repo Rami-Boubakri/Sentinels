@@ -36,7 +36,14 @@ log = get_logger("sentinels.http")
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
-    log.info("starting", extra={"env": settings.app_env, "llm_provider": settings.resolved_llm_provider})
+    log.info(
+        "starting",
+        extra={
+            "env": settings.app_env,
+            "llm_provider": settings.resolved_llm_provider,
+            "llm_model": settings.resolved_llm_model,
+        },
+    )
     if settings.app_env != "production" and settings.secret_key == INSECURE_DEFAULT_SECRET:
         log.warning(
             "insecure development SECRET_KEY in use; set a random SECRET_KEY outside local development"
@@ -118,7 +125,12 @@ def create_app() -> FastAPI:
 
     @app.get("/health", tags=["Health"])
     def health() -> dict[str, str]:
-        return {"status": "ok", "version": __version__, "llm_provider": settings.resolved_llm_provider}
+        return {
+            "status": "ok",
+            "version": __version__,
+            "llm_provider": settings.resolved_llm_provider,
+            "llm_model": settings.resolved_llm_model,
+        }
 
     prefix = "/api/v1"
     app.include_router(auth.router, prefix=f"{prefix}/auth", tags=["Auth"])

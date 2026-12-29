@@ -1,6 +1,10 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/features/auth/auth-provider";
+import { defaultHomeForUser } from "@/lib/session";
 import { api } from "@/lib/api";
 import { useAsync } from "@/features/use-async";
 import { Distribution, PageHeader, Stat } from "@/components/ui/stat";
@@ -9,6 +13,30 @@ import { SlaBadge } from "@/components/ui/badge";
 import { DEPARTMENTS } from "@/lib/format";
 
 export default function DashboardPage() {
+  const { session } = useAuth();
+  const router = useRouter();
+  const isDeptWorker = session?.user.role === "department_worker";
+  const target = session ? defaultHomeForUser(session.user) : "/dashboard";
+
+  useEffect(() => {
+    if (isDeptWorker) {
+      router.replace(target);
+    }
+  }, [isDeptWorker, router, target]);
+
+  if (isDeptWorker) {
+    return (
+      <div className="space-y-4" role="status" aria-busy="true">
+        <PageHeader title="Redirecting to your department" description="Opening your department workspace…" />
+        <div className="grid gap-4 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div>
+      </div>
+    );
+  }
+
+  return <UnifiedDashboard />;
+}
+
+function UnifiedDashboard() {
   const { data, error, loading, reload } = useAsync(() => api.unified(), []);
   return (
     <>

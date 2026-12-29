@@ -70,3 +70,30 @@ def test_synthetic_seed_referential_integrity_and_audit_chain() -> None:
     finally:
         tx.rollback()
         conn.close()
+
+
+def test_large_seed_quarantine_findings_and_report_content_match_ui_schema() -> None:
+    conn = db_mod.engine.connect()
+    tx = conn.begin()
+    try:
+        db = Session(bind=conn)
+        seed_synthetic_profile(
+            db, profile="large", seed=42, customer_count=20, ticket_count=12, quarantine_count=6
+        )
+        q_rows = db.scalars(select(QuarantinedEvent)).all()
+        assert len(q_rows) >= 6
+        for q in q_rows:
+            assert isinstance(q.findings, list) and len(q.findings) >= 1
+            for f in q.findings:
+                assert isinstance(f.get("tier_name"), str) and f["tier_name"]
+                assert isinstance(f.get("signature"), str) and f["signature"]
+                assert isinstance(f.get("tier"), int)
+        sample_reports = db.scalars(select(Report).where(Report.status != "analysis_failed").limit(20)).all()
+        assert sample_reports
+        for r in sample_reports:
+            assert isinstance(r.content.get("analysis"), str) and r.content["analysis"]
+            assert isinstance(r.content.get("proposed_action"), str) and r.content["proposed_action"]
+            assert isinstance(r.content.get("key_factors"), list)
+    finally:
+        tx.rollback()
+        conn.close()

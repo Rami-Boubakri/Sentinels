@@ -17,6 +17,7 @@ from sentinels.domain import EventType, ReportStatus, TicketStatus
 from sentinels.logging import get_logger
 from sentinels.models import Customer, Report, Ticket
 from sentinels.orchestrator.routing_matrix import CustomerProfile, route
+from sentinels.services.reports import refresh_ticket_status
 
 log = get_logger(__name__)
 _pipeline_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="pipeline")
@@ -143,9 +144,15 @@ def _run(db: Session, ticket_id: int) -> None:
                         f"{report.department_id}: {outcome.report.risk_level} risk, "
                         f"proposes {outcome.report.action_type}"
                     )
-    ticket.status = TicketStatus.AWAITING_REVIEW
+    db.refresh(ticket)
+    refresh_ticket_status(db, ticket, force=True)
     audit.record(
-        db, "analysis_complete", "ticket", ticket.id, ticket_id=ticket.id, details={"reports": len(targets)}
+        db,
+        "analysis_complete",
+        "ticket",
+        ticket.id,
+        ticket_id=ticket.id,
+        details={"reports": len(targets), "ticket_status": ticket.status},
     )
     db.commit()
     broker.publish(
@@ -171,6 +178,9 @@ def reanalyze(report_id: int) -> None:
         apply_outcome(db, report, outcome)
         report.version += 1
         report.human_edited = False
+        db.flush()
+        db.refresh(ticket)
+        refresh_ticket_status(db, ticket, force=True)
         audit.record(
             db,
             "agent_reanalysis_done",
@@ -178,7 +188,7 @@ def reanalyze(report_id: int) -> None:
             report.id,
             ticket_id=ticket.id,
             department_id=report.department_id,
-            details={"status": report.status, "version": report.version},
+            details={"status": report.status, "version": report.version, "ticket_status": ticket.status},
         )
         db.commit()
         broker.publish(

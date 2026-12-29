@@ -3,9 +3,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from sentinels.schemas.agent import AgentReport
+from sentinels.agents.execution.executor import BLOCKED_SUMMARY, LEGACY_BLOCKED_SUMMARY
+from sentinels.schemas.agent import AgentReport, normalize_report_content
 
 
 class ORM(BaseModel):
@@ -51,6 +52,12 @@ class ActionOut(ORM):
     approved_by: str
     created_at: datetime
 
+    @field_validator("summary", mode="before")
+    @classmethod
+    def _readable_summary(cls, value: object) -> object:
+        # Earlier releases stored a redundant phrase for guardrail blocks.
+        return BLOCKED_SUMMARY if value == LEGACY_BLOCKED_SUMMARY else value
+
 
 class ReportOut(ORM):
     id: int
@@ -69,6 +76,14 @@ class ReportOut(ORM):
     created_at: datetime
     updated_at: datetime
     actions: list[ActionOut] = []
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def _relevant_parameters_only(cls, value: object) -> object:
+        # Presentation only: the stored JSON is not modified.
+        if isinstance(value, dict):
+            return normalize_report_content(value)
+        return value
 
 
 class TicketSummary(BaseModel):

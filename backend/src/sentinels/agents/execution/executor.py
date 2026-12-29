@@ -10,6 +10,16 @@ from sentinels.domain import ActionType
 from sentinels.models import Customer, Report
 from sentinels.schemas.agent import AgentReport
 
+#: Summary stored for an action stopped by the guardrails; the violations carry the reasons.
+BLOCKED_SUMMARY = "Blocked by guardrails"
+#: Summary written by earlier releases for the same outcome (kept readable on existing data).
+LEGACY_BLOCKED_SUMMARY = "Blocked by execution guardrails"
+
+
+def display_summary(summary: str) -> str:
+    """Map the legacy guardrail-block summary to the current wording for display and exports."""
+    return BLOCKED_SUMMARY if summary == LEGACY_BLOCKED_SUMMARY else summary
+
 
 @dataclass
 class ExecutionResult:
@@ -30,7 +40,7 @@ def execute(report: Report, customer: Customer) -> ExecutionResult:
     content = AgentReport.model_validate(report.content)
     decision = evaluate(report, content, customer)
     if not decision.allowed:
-        return ExecutionResult(False, "Blocked by execution guardrails", violations=decision.violations)
+        return ExecutionResult(False, BLOCKED_SUMMARY, violations=decision.violations)
 
     p = content.parameters
     changes: dict[str, Any] = {}

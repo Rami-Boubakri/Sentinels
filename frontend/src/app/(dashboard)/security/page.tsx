@@ -36,9 +36,16 @@ function QuarantineTriage() {
                   <td className="tabular-nums">{q.id}</td>
                   <td className="whitespace-nowrap">{formatDate(q.created_at)}</td>
                   <td>{q.submitted_by}</td>
-                  <td className="tabular-nums">{q.score.toFixed(2)}</td>
-                  <td><ul className="flex flex-wrap gap-1">{[...new Set(q.findings.map((f) => f.tier_name))].map((t) => <li key={t}><Badge tone="danger">{t.replace(/_/g, " ")}</Badge></li>)}</ul></td>
-                  <td className="max-w-xs"><p className="line-clamp-2 text-xs text-muted-foreground">{q.payload.details}</p></td>
+                  <td className="tabular-nums">{typeof q.score === "number" ? q.score.toFixed(2) : "—"}</td>
+                  <td><ul className="flex flex-wrap gap-1">{[...new Set((q.findings ?? []).map((f) => {
+                    const name = typeof f?.tier_name === "string" && f.tier_name.trim()
+                      ? f.tier_name
+                      : typeof (f as unknown as { tier?: unknown })?.tier === "string"
+                        ? String((f as unknown as { tier?: unknown }).tier)
+                        : "";
+                    return name.trim();
+                  }).filter(Boolean))].map((t) => <li key={t}><Badge tone="danger">{t.replace(/_/g, " ")}</Badge></li>)}</ul></td>
+                  <td className="max-w-xs"><p className="line-clamp-2 text-xs text-muted-foreground">{q.payload?.details ?? "—"}</p></td>
                   <td><StatusBadge status={q.status} /></td>
                   <td className="whitespace-nowrap">
                     {q.status === "quarantined" && (

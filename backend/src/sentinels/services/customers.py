@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, selectinload
 
+from sentinels.agents.execution.executor import display_summary
 from sentinels.core.deps import Principal
 from sentinels.domain import TicketStatus
 from sentinels.models import Customer, InputEvent, Report, Ticket
@@ -356,7 +357,7 @@ def customer_360(db: Session, user: Principal, customer_id: str) -> dict[str, An
                         "department_id": a.department_id,
                         "action_type": a.action_type,
                         "status": a.status,
-                        "summary": a.summary,
+                        "summary": display_summary(a.summary),
                         "guardrail_violations": a.guardrail_violations or [],
                         "approved_by": a.approved_by,
                         "created_at": a.created_at,

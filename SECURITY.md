@@ -1,6 +1,6 @@
 # Security policy
 
-Sentinels is a portfolio and research project, not a production banking system.
+Sentinels is a portfolio and research proof-of-concept, not a production core banking system.
 
 ## Reporting a vulnerability
 
@@ -12,7 +12,8 @@ In scope: the API gateway (authentication, RBAC, prompt-injection defence, quara
 
 ## Hardening notes for deployers
 
-- Set a strong random SECRET_KEY and AUDIT_HMAC_KEY; the app refuses to start in production with the default key.
-- Change all demo passwords (SEED_DEMO_PASSWORD) or do not run the seed command.
-- The rate limiter is in-process; use a shared store (e.g. Redis) behind multiple replicas.
-- Terminate TLS in front of both services.
+- Run `scripts/prod-setup.ps1` (Windows) or `scripts/prod-setup.sh` (Linux/macOS) to generate strong CSPRNG `SECRET_KEY`, `AUDIT_HMAC_KEY`, and `POSTGRES_PASSWORD` values; the API refuses to start in `APP_ENV=production` with the development secret or wildcard CORS.
+- Change all demo passwords (`SEED_DEMO_PASSWORD`) or disable demo seeding on any shared deployment.
+- Sliding-window rate limiting uses Redis (`REDIS_URL`) when configured and falls back to an in-process store when unset.
+- The backend runs a single uvicorn worker (`--workers 1`) because the SSE `EventBroker`, background analysis pool, and Groq free-tier throttle are in-process.
+- Terminate TLS at a reverse proxy (Caddy, Nginx, Envoy, or cloud ALB) in front of both services for any non-localhost deployment.

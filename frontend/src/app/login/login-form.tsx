@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ShieldCheck, Loader2 } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
 import { ApiError } from "@/lib/api";
+import { defaultHomeForUser } from "@/lib/session";
 
 export function LoginForm() {
   const { login } = useAuth();
@@ -35,8 +36,8 @@ export function LoginForm() {
         setBusy(true);
         setError(null);
         try {
-          await login(username, password);
-          router.replace("/dashboard");
+          const session = await login(username, password);
+          router.replace(defaultHomeForUser(session.user));
         } catch (err) {
           if (err instanceof ApiError && err.status === 423) {
             const minutes = err.retryAfter ? Math.max(1, Math.ceil(err.retryAfter / 60)) : null;

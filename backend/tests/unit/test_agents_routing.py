@@ -86,14 +86,14 @@ def test_groq_provider_parses_and_retries() -> None:
         calls["n"] += 1
         if calls["n"] == 1:
             return httpx.Response(503)
-        assert request.headers["authorization"] == "Bearer k"
+        assert request.headers["authorization"] == "Bearer gsk_RoutingTestKey0123456789"
         return httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": 1}'}}]})
 
-    p = GroqProvider("k", "m", "https://example.test", 5, 1)
+    p = GroqProvider("gsk_RoutingTestKey0123456789", "m", "https://example.test", 5, 1)
     p._client = httpx.Client(
         base_url="https://example.test",
         transport=httpx.MockTransport(handler),
-        headers={"Authorization": "Bearer k"},
+        headers={"Authorization": "Bearer gsk_RoutingTestKey0123456789"},
     )
     import sentinels.agents.llm.groq as g
 

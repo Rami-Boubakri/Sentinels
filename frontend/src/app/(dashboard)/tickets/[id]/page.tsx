@@ -11,15 +11,31 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { ConfirmDialog, ErrorState, Skeleton, useToast } from "@/components/ui/feedback";
 import { Badge, RiskBadge, SlaBadge, StatusBadge } from "@/components/ui/badge";
 import { DEPARTMENTS, EVENT_TYPES, formatDate, formatTnd, humanize, percent, ticketRef } from "@/lib/format";
-import type { Report, ReportContent } from "@/lib/types";
+import type { HealthInfo, Report, ReportContent } from "@/lib/types";
 import { ExportButton } from "@/features/exports/export-button";
-import { EditReportDialog } from "@/features/reports/edit-report-dialog";
+import { ACTION_PARAMETERS, EditReportDialog, PARAMETER_LABELS, type ParameterKey } from "@/features/reports/edit-report-dialog";
+import { actionSummary, reviewerLabel } from "@/lib/audit-labels";
+
+/** Parameters that belong to the action type and carry a value, in the order used by the Modify dialog. */
+function relevantParameters(actionType: string | undefined, parameters: ReportContent["parameters"]): [ParameterKey, number][] {
+  const fields = ACTION_PARAMETERS[actionType ?? ""] ?? [];
+  return fields.flatMap((f) => {
+    const v = parameters?.[f.key];
+    return v == null ? [] : [[f.key, v] as [ParameterKey, number]];
+  });
+}
 
 type Pending = { kind: "approve" | "reject" | "retry" | "edit"; report: Report } | null;
 
-function ReportCard({ report, canAct, onAction }: { report: Report; canAct: boolean; onAction: (p: NonNullable<Pending>) => void }) {
-  const c = report.content;
-  const action = report.actions[0];
+function formatProvider(provider: string, activeModel?: string): string {
+  if (provider === "groq") return activeModel && activeModel !== "mock" ? `Groq · ${activeModel}` : "Groq";
+  if (provider === "mock") return "Mock (offline)";
+  return provider;
+}
+
+function ReportCard({ report, canAct, activeModel, onAction }: { report: Report; canAct: boolean; activeModel?: string; onAction: (p: NonNullable<Pending>) => void }) {
+  const c = report.content ?? {};
+  const action = (report.actions ?? [])[0];
   return (
     <article className="card p-4" aria-labelledby={`r${report.id}`}>
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -27,7 +43,7 @@ function ReportCard({ report, canAct, onAction }: { report: Report; canAct: bool
           <Cpu className="h-4 w-4 text-primary" aria-hidden="true" />
           <h3 id={`r${report.id}`} className="font-semibold">{DEPARTMENTS[report.department_id] ?? report.department_id}</h3>
           {report.human_edited && <Badge tone="info">Human edited</Badge>}
-          <span className="text-xs text-muted-foreground">v{report.version} · {report.llm_provider}</span>
+          <span className="text-xs text-muted-foreground">v{report.version} · {formatProvider(report.llm_provider, activeModel)}</span>
         </div>
         <div className="flex items-center gap-2"><RiskBadge level={report.risk_level} /><StatusBadge status={report.status} /></div>
       </header>
@@ -42,6 +58,9 @@ function ReportCard({ report, canAct, onAction }: { report: Report; canAct: bool
           <dt className="font-medium text-muted-foreground">Analysis</dt><dd>{c.analysis}</dd>
           <dt className="font-medium text-muted-foreground">Proposed action</dt>
           <dd><span className="font-medium">{humanize(c.action_type)}</span> — {c.proposed_action}</dd>
+          {relevantParameters(c.action_type, c.parameters).length > 0 && (<><dt className="font-medium text-muted-foreground">Action parameters</dt>
+            <dd><ul className="flex flex-wrap gap-1">{relevantParameters(c.action_type, c.parameters).map(([k, v]) => (
+              <li key={k}><Badge>{PARAMETER_LABELS[k]}: <span className="tabular-nums">{v}</span></Badge></li>))}</ul></dd></>)}
           <dt className="font-medium text-muted-foreground">Confidence</dt><dd className="tabular-nums">{percent(c.confidence)}</dd>
           {c.key_factors && c.key_factors.length > 0 && (<><dt className="font-medium text-muted-foreground">Key factors</dt>
             <dd><ul className="flex flex-wrap gap-1">{c.key_factors.map((f) => <li key={f}><Badge>{f}</Badge></li>)}</ul></dd></>)}
@@ -49,17 +68,17 @@ function ReportCard({ report, canAct, onAction }: { report: Report; canAct: bool
       )}
       {action && (
         <div className={`mt-3 rounded-md border p-3 text-sm ${action.status === "executed" ? "border-success/40" : "border-danger/40"}`}>
-          <p className="font-semibold">{action.status === "executed" ? "Executed" : "Blocked by guardrails"}: {action.summary}</p>
+          <p className="font-semibold">{action.status === "executed" ? `Executed: ${action.summary}` : action.status === "blocked" ? "Blocked by guardrails" : `${humanize(action.status)}: ${actionSummary(action.summary)}`}</p>
           {action.guardrail_violations.length > 0 && <ul className="mt-1 list-disc pl-5">{action.guardrail_violations.map((v) => <li key={v}>{v}</li>)}</ul>}
-          <p className="mt-1 text-xs text-muted-foreground">Approved by {action.approved_by} · {formatDate(action.created_at)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{reviewerLabel(action.status)} {action.approved_by} · {formatDate(action.created_at)}</p>
         </div>
       )}
       {canAct && (report.status === "pending_review" || report.status === "analysis_failed") && (
         <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3">
-          {report.status === "pending_review" && <button className="btn-success" onClick={() => onAction({ kind: "approve", report })}>Approve &amp; execute</button>}
-          {report.status === "pending_review" && <button className="btn-danger" onClick={() => onAction({ kind: "reject", report })}>Reject &amp; re-analyse</button>}
+          {report.status === "pending_review" && !report.llm_error && <button className="btn-success" onClick={() => onAction({ kind: "approve", report })}>Approve &amp; execute</button>}
+          {report.status === "pending_review" && !report.llm_error && <button className="btn-danger" onClick={() => onAction({ kind: "reject", report })}>Reject &amp; re-analyse</button>}
           {!report.llm_error && <button className="btn-secondary" onClick={() => onAction({ kind: "edit", report })}>Modify</button>}
-          {report.status === "analysis_failed" && <button className="btn-secondary" onClick={() => onAction({ kind: "retry", report })}>Retry analysis</button>}
+          {report.status === "analysis_failed" && <button className="btn-secondary" onClick={() => onAction({ kind: "retry", report })}>Re-run analysis</button>}
         </div>
       )}
     </article>
@@ -73,6 +92,13 @@ export default function TicketPage() {
   const { data, error, loading, reload } = useAsync(() => api.ticket(id), [id]);
   const [pending, setPending] = useState<Pending>(null);
   const [live, setLive] = useState(false);
+  const [health, setHealth] = useState<HealthInfo | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api.health().then((h) => { if (active) setHealth(h); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => subscribe((e) => { if (Number(e.data.ticket_id) === Number(id)) reload(); }, setLive), [id, reload]);
 
@@ -155,16 +181,16 @@ export default function TicketPage() {
         </aside>
         <section aria-label="Department reports" className="space-y-4">
           {data.reports.length === 0 && <div className="card p-6 text-sm text-muted-foreground" aria-busy="true">Agents are analysing this event…</div>}
-          {data.reports.map((r) => <ReportCard key={r.id} report={r} canAct={canAct(r)} onAction={setPending} />)}
+          {data.reports.map((r) => <ReportCard key={r.id} report={r} canAct={canAct(r)} activeModel={health?.llm_model} onAction={setPending} />)}
         </section>
       </div>
       <ConfirmDialog
         open={!!pending && pending.kind !== "edit"}
-        title={pending?.kind === "approve" ? "Approve and execute?" : pending?.kind === "reject" ? "Reject this report?" : "Retry analysis?"}
+        title={pending?.kind === "approve" ? "Approve and execute?" : pending?.kind === "reject" ? "Reject this report?" : "Re-run analysis?"}
         description={pending?.kind === "approve"
           ? "The execution agent will apply this action after deterministic policy checks. This decision is recorded in the audit trail under your name."
           : "The agent will rewrite the report. Your decision is recorded in the audit trail."}
-        confirmLabel={pending?.kind === "approve" ? "Approve & execute" : pending?.kind === "reject" ? "Reject" : "Retry"}
+        confirmLabel={pending?.kind === "approve" ? "Approve & execute" : pending?.kind === "reject" ? "Reject" : "Re-run analysis"}
         tone={pending?.kind === "reject" ? "danger" : "primary"}
         requireReason={pending?.kind === "reject"}
         onConfirm={confirm}
