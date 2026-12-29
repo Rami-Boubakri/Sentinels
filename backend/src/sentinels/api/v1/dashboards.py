@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from sentinels.agents.analysis.departments import PROFILES
@@ -22,10 +23,12 @@ def _counts(db: Session, column: Any, *filters: Any) -> dict[str, int]:
 
 
 def sla_summary(db: Session, user: Principal) -> dict[str, int]:
-    counts = dict.fromkeys(sla.SLA_STATUSES, 0)
-    for ticket in ticket_query(db, user).all():
-        counts[sla.sla_status(ticket)] += 1
-    return counts
+    now = datetime.now(UTC)
+    base = ticket_query(db, user)
+    row = base.with_entities(
+        *[func.coalesce(func.sum(case((sla.status_filter(s, now), 1), else_=0)), 0) for s in sla.SLA_STATUSES]
+    ).one()
+    return {s: int(v or 0) for s, v in zip(sla.SLA_STATUSES, row, strict=True)}
 
 
 @router.get("/unified")
@@ -35,7 +38,14 @@ def unified(db: Session = Depends(get_db), user: Principal = Depends(get_current
     tickets = _counts(db, Ticket.status)
     reports = _counts(db, Report.status)
     risk = _counts(db, Report.risk_level, Report.risk_level.isnot(None))
-    per_dept = {d: _counts(db, Report.status, Report.department_id == d) for d in PROFILES}
+    per_dept: dict[str, dict[str, int]] = {d: {} for d in PROFILES}
+    for dept_id, r_status, cnt in (
+        db.query(Report.department_id, Report.status, func.count())
+        .group_by(Report.department_id, Report.status)
+        .all()
+    ):
+        if dept_id in per_dept:
+            per_dept[dept_id][r_status] = int(cnt)
     actions = _counts(db, Action.status)
     return {
         "tickets": {

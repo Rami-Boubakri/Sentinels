@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from sentinels.core import audit
 from sentinels.core.deps import DbId, Principal, get_current_user
@@ -44,7 +44,13 @@ def list_tickets(
     if sla_status:
         q = q.filter(sla.status_filter(sla_status))
     total = q.count()
-    rows = q.order_by(Ticket.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    rows = (
+        q.options(selectinload(Ticket.reports))
+        .order_by(Ticket.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
     return TicketPage(items=[summarize(t, user) for t in rows], total=total, page=page, page_size=page_size)
 
 

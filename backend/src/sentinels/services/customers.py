@@ -11,7 +11,7 @@ import re
 from collections import defaultdict
 from typing import Any
 
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, selectinload
 
 from sentinels.core.deps import Principal
@@ -66,10 +66,16 @@ def latest_dpd(db: Session, customer_ids: list[str] | None = None) -> dict[str, 
     return result
 
 
-def _ticket_counts(db: Session, user: Principal) -> dict[str, tuple[int, int]]:
+def _ticket_counts(
+    db: Session, user: Principal, customer_ids: list[str] | None = None
+) -> dict[str, tuple[int, int]]:
+    if customer_ids is not None and not customer_ids:
+        return {}
     q = db.query(Ticket.customer_id, Ticket.status, func.count(Ticket.id)).group_by(
         Ticket.customer_id, Ticket.status
     )
+    if customer_ids is not None:
+        q = q.filter(Ticket.customer_id.in_(customer_ids))
     if not user.sees_all_departments and user.department_id:
         q = q.filter(
             Ticket.id.in_(db.query(Report.ticket_id).filter(Report.department_id == user.department_id))
@@ -156,6 +162,64 @@ def _summary(customers: list[Customer], counts: dict[str, tuple[int, int]]) -> d
     }
 
 
+def _summary_sql(db: Session, filtered_q: Any, user: Principal) -> dict[str, Any]:
+    """Compute portfolio summary for a filtered customer query in SQL (avoids loading all rows)."""
+    subq = filtered_q.with_entities(
+        Customer.id,
+        Customer.loan_size,
+        Customer.collateral_value,
+        Customer.provisioning_rate,
+        Customer.risk_stage,
+        Customer.on_watchlist,
+    ).subquery()
+
+    watch_cond = or_(subq.c.risk_stage >= 2, subq.c.on_watchlist.is_(True))
+    cov_expr = case(
+        (subq.c.loan_size > 0, (func.coalesce(subq.c.collateral_value, 0.0) / subq.c.loan_size) * 100.0),
+        else_=0.0,
+    )
+    row = db.query(
+        func.count(subq.c.id),
+        func.coalesce(func.sum(subq.c.loan_size), 0.0),
+        func.coalesce(func.sum(subq.c.collateral_value), 0.0),
+        func.avg(cov_expr),
+        func.coalesce(func.sum(subq.c.loan_size * subq.c.provisioning_rate / 100.0), 0.0),
+        func.coalesce(func.sum(case((watch_cond, 1), else_=0)), 0),
+        func.coalesce(func.sum(case((watch_cond, subq.c.loan_size), else_=0.0)), 0.0),
+    ).one()
+
+    n = int(row[0] or 0)
+    exposure = float(row[1] or 0.0)
+    collateral = float(row[2] or 0.0)
+    avg_cov = round(float(row[3]), 1) if n and row[3] is not None else None
+    provisions = float(row[4] or 0.0)
+    watch_n = int(row[5] or 0)
+    watch_exp = float(row[6] or 0.0)
+
+    open_q = db.query(func.count(Ticket.id)).filter(
+        Ticket.customer_id.in_(db.query(subq.c.id)),
+        Ticket.status != TicketStatus.CLOSED,
+    )
+    if not user.sees_all_departments and user.department_id:
+        open_q = open_q.filter(
+            Ticket.id.in_(db.query(Report.ticket_id).filter(Report.department_id == user.department_id))
+        )
+    open_tickets = int(open_q.scalar() or 0)
+
+    return {
+        "customer_count": n,
+        "total_exposure": round(exposure, 2),
+        "total_collateral": round(collateral, 2),
+        "collateral_coverage_pct": coverage_pct(collateral, exposure),
+        "average_collateral_coverage_pct": avg_cov,
+        "estimated_provisions": round(provisions, 2),
+        "watchlist_count": watch_n,
+        "watchlist_share_pct": round(watch_n / n * 100, 1) if n else None,
+        "watchlist_exposure": round(watch_exp, 2),
+        "open_ticket_count": open_tickets,
+    }
+
+
 def list_customers(
     db: Session,
     user: Principal,
@@ -171,17 +235,18 @@ def list_customers(
     q = _filtered_query(
         db, search=search, segment=segment, region=region, stage=stage, min_exposure=min_exposure
     )
-    total = q.count()
+    summary = _summary_sql(db, q, user)
+    total = summary["customer_count"]
     rows = q.order_by(Customer.id).offset((page - 1) * page_size).limit(page_size).all()
-    matched = q.all()
-    counts = _ticket_counts(db, user)
-    dpd = latest_dpd(db, [c.id for c in rows])
+    page_ids = [c.id for c in rows]
+    counts = _ticket_counts(db, user, page_ids)
+    dpd = latest_dpd(db, page_ids)
     return {
         "items": [customer_row(c, counts, dpd) for c in rows],
         "total": total,
         "page": page,
         "page_size": page_size,
-        "summary": _summary(matched, counts),
+        "summary": summary,
         "filters": {
             "segments": sorted({s for (s,) in db.query(Customer.segment).distinct() if s}),
             "regions": sorted({r for (r,) in db.query(Customer.region).distinct() if r}),
@@ -238,7 +303,7 @@ def customer_360(db: Session, user: Principal, customer_id: str) -> dict[str, An
     c = db.get(Customer, customer_id)
     if c is None:
         return None
-    counts = _ticket_counts(db, user)
+    counts = _ticket_counts(db, user, [c.id])
     dpd = latest_dpd(db, [c.id])
     tickets = (
         db.query(Ticket)
