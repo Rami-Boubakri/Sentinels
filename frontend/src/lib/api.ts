@@ -1,6 +1,7 @@
-import { API_BASE } from "./config";
+import { API_BASE, API_URL } from "./config";
 import { clearSession, loadSession, notifySessionChange, saveSession, setSessionHint, type Session } from "./session";
-import type { AdminUser, AdminUserCreate, AdminUserUpdate, AuditEntry, CustomerAnalytics, CustomerDossier, CustomerPage, EngineInfo, Page, PayloadAnalysis, QuarantineItem, Report, ReportContent, TicketDetail, TicketSummary, User, VerifyResult } from "./types";
+import type { AdminUser, AdminUserCreate, AdminUserUpdate, AuditEntry, CustomerAnalytics, CustomerDossier, CustomerPage, EngineInfo,
+  HealthInfo, Page, PayloadAnalysis, QuarantineItem, Report, ReportContent, TicketDetail, TicketSummary, User, VerifyResult } from "./types";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public detail?: unknown, public retryAfter?: number) {
@@ -114,6 +115,11 @@ export async function download(path: string, fallbackName: string): Promise<{ bl
 }
 
 export const api = {
+  health: async (): Promise<HealthInfo> => {
+    const res = await fetch(`${API_URL}/health`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`Health check failed (${res.status})`);
+    return (await res.json()) as HealthInfo;
+  },
   login: async (username: string, password: string): Promise<TokenResponse> => {
     const res = await fetch(`${API_BASE}/auth/login`, {
       method: "POST",

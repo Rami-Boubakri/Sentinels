@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { Activity, Building2, LayoutDashboard, LogOut, Users, PlusCircle, ScrollText, ShieldAlert, Ticket, UserCog } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Activity, Building2, Cpu, LayoutDashboard, LogOut, Users, PlusCircle, ScrollText, ShieldAlert, Ticket, UserCog } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-provider";
+import { Badge } from "@/components/ui/badge";
+import { api } from "@/lib/api";
 import { ThemeToggle } from "@/features/theme";
 import { DEPARTMENTS, ROLE_LABELS } from "@/lib/format";
-import type { Role } from "@/lib/types";
+import type { HealthInfo, Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface NavItem { href: string; label: string; icon: React.ElementType; roles: Role[] }
@@ -16,6 +18,13 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
   const { session, ready, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [health, setHealth] = useState<HealthInfo | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api.health().then((h) => { if (active) setHealth(h); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (ready && !session) router.replace("/login");
@@ -58,6 +67,14 @@ export default function ConsoleLayout({ children }: { children: React.ReactNode 
             })}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            {health && (
+              <span className="hidden lg:inline-flex" data-testid="llm-provider-badge" title={`AI provider: ${health.llm_provider} (${health.llm_model}) · v${health.version}`}>
+                <Badge tone={health.llm_provider === "groq" ? "info" : "neutral"}>
+                  <Cpu className="h-3 w-3" aria-hidden="true" />
+                  {health.llm_provider === "groq" ? `Groq · ${health.llm_model}` : "Mock (offline)"}
+                </Badge>
+              </span>
+            )}
             <div className="hidden text-right text-xs leading-tight md:block">
               <p className="font-semibold">{user.full_name || user.username}</p>
               <p className="text-muted-foreground">

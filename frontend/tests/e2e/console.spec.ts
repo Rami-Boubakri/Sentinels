@@ -74,3 +74,14 @@ test("department worker edits a report and a new version is created", async ({ p
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Human edited").first()).toBeVisible();
 });
+
+test("console header and report cards display the active AI provider badge", async ({ page }) => {
+  await login(page, "admin");
+  const badge = page.getByTestId("llm-provider-badge");
+  await expect(badge).toBeVisible();
+  await expect(badge).toContainText(/Mock \(offline\)|Groq/);
+  await page.goto("/tickets");
+  await page.locator("tbody tr a").first().click();
+  await page.waitForURL(/tickets\/\d+/);
+  await expect(page.locator("article").first()).toContainText(/Mock \(offline\)|Groq/);
+});

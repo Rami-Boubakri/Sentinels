@@ -304,3 +304,10 @@ export interface AdminUserUpdate {
   unlock?: boolean;
   new_password?: string;
 }
+
+export interface HealthInfo {
+  status: string;
+  version: string;
+  llm_provider: "groq" | "mock" | string;
+  llm_model: string;
+}

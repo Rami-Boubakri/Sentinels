@@ -11,13 +11,19 @@ import { useAuth } from "@/features/auth/auth-provider";
 import { ConfirmDialog, ErrorState, Skeleton, useToast } from "@/components/ui/feedback";
 import { Badge, RiskBadge, SlaBadge, StatusBadge } from "@/components/ui/badge";
 import { DEPARTMENTS, EVENT_TYPES, formatDate, formatTnd, humanize, percent, ticketRef } from "@/lib/format";
-import type { Report, ReportContent } from "@/lib/types";
+import type { HealthInfo, Report, ReportContent } from "@/lib/types";
 import { ExportButton } from "@/features/exports/export-button";
 import { EditReportDialog } from "@/features/reports/edit-report-dialog";
 
 type Pending = { kind: "approve" | "reject" | "retry" | "edit"; report: Report } | null;
 
-function ReportCard({ report, canAct, onAction }: { report: Report; canAct: boolean; onAction: (p: NonNullable<Pending>) => void }) {
+function formatProvider(provider: string, activeModel?: string): string {
+  if (provider === "groq") return activeModel && activeModel !== "mock" ? `Groq · ${activeModel}` : "Groq";
+  if (provider === "mock") return "Mock (offline)";
+  return provider;
+}
+
+function ReportCard({ report, canAct, activeModel, onAction }: { report: Report; canAct: boolean; activeModel?: string; onAction: (p: NonNullable<Pending>) => void }) {
   const c = report.content;
   const action = report.actions[0];
   return (
@@ -27,7 +33,7 @@ function ReportCard({ report, canAct, onAction }: { report: Report; canAct: bool
           <Cpu className="h-4 w-4 text-primary" aria-hidden="true" />
           <h3 id={`r${report.id}`} className="font-semibold">{DEPARTMENTS[report.department_id] ?? report.department_id}</h3>
           {report.human_edited && <Badge tone="info">Human edited</Badge>}
-          <span className="text-xs text-muted-foreground">v{report.version} · {report.llm_provider}</span>
+          <span className="text-xs text-muted-foreground">v{report.version} · {formatProvider(report.llm_provider, activeModel)}</span>
         </div>
         <div className="flex items-center gap-2"><RiskBadge level={report.risk_level} /><StatusBadge status={report.status} /></div>
       </header>
@@ -59,7 +65,7 @@ function ReportCard({ report, canAct, onAction }: { report: Report; canAct: bool
           {report.status === "pending_review" && <button className="btn-success" onClick={() => onAction({ kind: "approve", report })}>Approve &amp; execute</button>}
           {report.status === "pending_review" && <button className="btn-danger" onClick={() => onAction({ kind: "reject", report })}>Reject &amp; re-analyse</button>}
           {!report.llm_error && <button className="btn-secondary" onClick={() => onAction({ kind: "edit", report })}>Modify</button>}
-          {report.status === "analysis_failed" && <button className="btn-secondary" onClick={() => onAction({ kind: "retry", report })}>Retry analysis</button>}
+          {report.status === "analysis_failed" && <button className="btn-secondary" onClick={() => onAction({ kind: "retry", report })}>Re-run analysis</button>}
         </div>
       )}
     </article>
@@ -73,6 +79,13 @@ export default function TicketPage() {
   const { data, error, loading, reload } = useAsync(() => api.ticket(id), [id]);
   const [pending, setPending] = useState<Pending>(null);
   const [live, setLive] = useState(false);
+  const [health, setHealth] = useState<HealthInfo | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api.health().then((h) => { if (active) setHealth(h); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => subscribe((e) => { if (Number(e.data.ticket_id) === Number(id)) reload(); }, setLive), [id, reload]);
 
@@ -155,16 +168,16 @@ export default function TicketPage() {
         </aside>
         <section aria-label="Department reports" className="space-y-4">
           {data.reports.length === 0 && <div className="card p-6 text-sm text-muted-foreground" aria-busy="true">Agents are analysing this event…</div>}
-          {data.reports.map((r) => <ReportCard key={r.id} report={r} canAct={canAct(r)} onAction={setPending} />)}
+          {data.reports.map((r) => <ReportCard key={r.id} report={r} canAct={canAct(r)} activeModel={health?.llm_model} onAction={setPending} />)}
         </section>
       </div>
       <ConfirmDialog
         open={!!pending && pending.kind !== "edit"}
-        title={pending?.kind === "approve" ? "Approve and execute?" : pending?.kind === "reject" ? "Reject this report?" : "Retry analysis?"}
+        title={pending?.kind === "approve" ? "Approve and execute?" : pending?.kind === "reject" ? "Reject this report?" : "Re-run analysis?"}
         description={pending?.kind === "approve"
           ? "The execution agent will apply this action after deterministic policy checks. This decision is recorded in the audit trail under your name."
           : "The agent will rewrite the report. Your decision is recorded in the audit trail."}
-        confirmLabel={pending?.kind === "approve" ? "Approve & execute" : pending?.kind === "reject" ? "Reject" : "Retry"}
+        confirmLabel={pending?.kind === "approve" ? "Approve & execute" : pending?.kind === "reject" ? "Reject" : "Re-run analysis"}
         tone={pending?.kind === "reject" ? "danger" : "primary"}
         requireReason={pending?.kind === "reject"}
         onConfirm={confirm}
