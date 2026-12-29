@@ -47,8 +47,9 @@ For the full hardened stack (`APP_ENV=production`, CSPRNG `SECRET_KEY` & `AUDIT_
 
 **Windows PowerShell:**
 ```powershell
-.scriptsprod-setup.ps1              # generates .env.prod with CSPRNG secrets & prompts for GROQ_API_KEY
-.scriptsprod-up.ps1 -Action reset   # builds, starts, waits for health, prints /health JSON
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force   # allow local scripts in this window
+.\scripts\prod-setup.ps1              # generates .env.prod with CSPRNG secrets & prompts for GROQ_API_KEY
+.\scripts\prod-up.ps1 -Action reset   # builds, starts, waits for health, prints /health JSON
 ```
 
 **Linux / macOS:**

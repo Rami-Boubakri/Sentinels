@@ -14,7 +14,7 @@ This guide walks through running **Sentinels v1.0.0** in full production mode (`
 Open PowerShell in your repository folder:
 
 ```powershell
-cd C:Usersami0DesktopSentinels
+cd C:\Users\rami0\Desktop\Sentinels
 docker --version
 docker compose version
 git --version
@@ -43,8 +43,11 @@ git pull origin release/v1.0.0
 Run the PowerShell setup script. It generates 64-character CSPRNG `SECRET_KEY` and `AUDIT_HMAC_KEY` values, a random `POSTGRES_PASSWORD`, prompts for your `GROQ_API_KEY` without echoing it, and writes `.env.prod` atomically with retries (safe under OneDrive-synced folders):
 
 ```powershell
-.scriptsprod-setup.ps1
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+.\scripts\prod-setup.ps1
 ```
+
+> The first line only affects the current PowerShell window; Windows blocks local scripts by default.
 
 **Expected prompt & output:**
 ```text
@@ -72,7 +75,7 @@ git status --short
 Start with a fresh database volume so the `large` synthetic dataset is seeded cleanly with your HMAC key:
 
 ```powershell
-.scriptsprod-up.ps1 -Action reset
+.\scripts\prod-up.ps1 -Action reset
 ```
 
 *(Equivalent manual command: `docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod down -v && docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod up --build -d --wait`)*
@@ -234,7 +237,7 @@ Sign in as `admin` / `Sentinels!Demo2026`:
 
 Stop the production stack (keeping database volume):
 ```powershell
-.scriptsprod-up.ps1 -Action down
+.\scripts\prod-up.ps1 -Action down
 ```
 
 Or stop and remove the database volume completely:

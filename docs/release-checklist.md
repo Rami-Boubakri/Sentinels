@@ -14,7 +14,7 @@ Follow these steps once you have finished testing `release/v1.0.0` locally and a
 In PowerShell from your local repository:
 
 ```powershell
-cd C:Usersami0DesktopSentinels
+cd C:\Users\rami0\Desktop\Sentinels
 git checkout main
 git pull origin main
 git tag -a v1.0.0 -m "Sentinels v1.0.0"
