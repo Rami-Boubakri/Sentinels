@@ -166,7 +166,7 @@ Click **Submit event**.
    - Click **Save changes**. **Expected:** the dialog closes, and the GGEI report card shows the badges `Human edited` and `v2`, plus `Moratorium (months): 18` under **Action parameters**.
    - Now click **Approve & execute** → **Approve & execute** in the confirmation dialog.
    - **Expected output:** Report status changes to `Blocked` with a red card:
-     `Blocked by guardrails: Blocked by execution guardrails`, the violation `moratorium longer than 12 months requires committee approval`, and `Approved by ggei`.
+     `Blocked by guardrails`, the violation `moratorium longer than 12 months requires committee approval` below it, and `Requested by ggei` with the date.
    - *(Compliant counterpart: `Moratorium (months)` of `12` or less is executed as `Executed: Restructuring offer issued (N-month moratorium)`.)*
    - *(Alternative guardrail test as `risque`, on a report that is still `Pending review` for a Stage 2/3 customer: click **Modify**, set **Action type** to `Reclassify stage`, set **Target IFRS 9 stage** to `1`, click **Save changes**, then **Approve & execute** → blocked with `stage upgrades (risk reduction) require credit committee approval`.)*
 

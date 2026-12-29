@@ -19,9 +19,11 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from sentinels import __version__
+from sentinels.agents.execution.executor import display_summary
 from sentinels.core import audit
 from sentinels.core.deps import Principal
 from sentinels.models import AuditLog, Ticket
+from sentinels.schemas.agent import normalize_report_content
 from sentinels.services.customers import coverage_pct, latest_dpd
 from sentinels.services.views import visible_reports
 
@@ -200,7 +202,7 @@ def ticket_dossier(db: Session, user: Principal, ticket: Ticket) -> dict[str, An
                 "risk_level": r.risk_level,
                 "confidence": r.confidence,
                 "action_type": r.action_type,
-                "content": r.content or {},
+                "content": normalize_report_content(r.content),
                 "version": r.version,
                 "human_edited": r.human_edited,
                 "reviewed_by": r.reviewed_by,
@@ -216,7 +218,7 @@ def ticket_dossier(db: Session, user: Principal, ticket: Ticket) -> dict[str, An
                     "department_id": a.department_id,
                     "action_type": a.action_type,
                     "status": a.status,
-                    "summary": a.summary,
+                    "summary": display_summary(a.summary),
                     "changes": a.changes or {},
                     "guardrail_violations": a.guardrail_violations or [],
                     "approved_by": a.approved_by,
@@ -269,6 +271,67 @@ def _human(value: Any) -> str:
     if value is None or value == "":
         return "&mdash;"
     return html.escape(str(value).replace("_", " ").capitalize(), quote=True)
+
+
+#: Human-readable labels for audit event types, shared in spirit with the console audit trail.
+AUDIT_EVENT_LABELS: dict[str, str] = {
+    "login_succeeded": "Login succeeded",
+    "login_failed": "Login failed",
+    "auth.login_blocked_locked": "Login blocked (account locked)",
+    "auth.account_locked": "Account locked",
+    "auth.logout": "Logout",
+    "auth.token_refreshed": "Token refreshed",
+    "auth.refresh_reuse_detected": "Refresh token reuse detected",
+    "auth.session_revoked": "Session revoked",
+    "ticket_created": "Ticket created",
+    "ticket.created": "Ticket created",
+    "ticket.exported": "Ticket exported",
+    "rate_limited": "Rate limited",
+    "event_quarantined": "Event quarantined",
+    "quarantine_dismissed": "Quarantine dismissed",
+    "quarantine_released": "Quarantine released",
+    "routing_complete": "Routing complete",
+    "agent_done": "Agent analysis completed",
+    "agent_failed": "Agent analysis failed",
+    "agent_reanalysis_done": "Agent re-analysis completed",
+    "analysis_complete": "Analysis complete",
+    "pipeline_failed": "Pipeline failed",
+    "report_validated": "Report validated",
+    "report_rejected": "Report rejected",
+    "report_retry": "Report re-analysis requested",
+    "report_modified": "Report modified",
+    "action_executed": "Action executed",
+    "action_blocked": "Action blocked by guardrails",
+    "user.created": "User created",
+    "user.updated": "User updated",
+    "user.unlocked": "User unlocked",
+    "user.password_reset": "Password reset",
+    "audit_verified": "Audit verified",
+    "audit.exported": "Audit exported",
+    "seed.synthetic_loaded": "Synthetic data loaded",
+}
+
+
+def audit_event_label(event_type: Any) -> str:
+    """Readable, sentence-case label for an audit event type; unknown types are humanised."""
+    if event_type is None or event_type == "":
+        return ""
+    key = str(event_type)
+    if key in AUDIT_EVENT_LABELS:
+        return AUDIT_EVENT_LABELS[key]
+    words = key.replace(".", " ").replace("_", " ").split()
+    text = " ".join(words)
+    return text[:1].upper() + text[1:].lower() if text else key
+
+
+def _reviewer(action: dict[str, Any]) -> str:
+    """Who decided on an action: 'Approved by' when executed, 'Requested by' when blocked."""
+    name = _e(action.get("approved_by"))
+    if action.get("status") == "blocked":
+        return f"Requested by {name}"
+    if action.get("status") == "executed":
+        return f"Approved by {name}"
+    return name
 
 
 def _money(value: Any) -> str:
@@ -387,7 +450,7 @@ def dossier_html(d: dict[str, Any]) -> str:
     if d["actions"]:
         parts.append(
             "<table><thead><tr><th>Department</th><th>Action</th><th>Outcome</th><th>Summary</th>"
-            "<th>Approved by</th><th>Time</th></tr></thead><tbody>"
+            "<th>Reviewed by</th><th>Time</th></tr></thead><tbody>"
         )
         for a in d["actions"]:
             violations = a.get("guardrail_violations") or []
@@ -395,7 +458,7 @@ def dossier_html(d: dict[str, Any]) -> str:
                 f"<tr><td>{_e(a['department_id'])}</td><td>{_human(a['action_type'])}</td>"
                 f"<td>{_human(a['status'])}</td><td>{_e(a['summary'])}"
                 + ("<ul>" + "".join(f"<li>{_e(v)}</li>" for v in violations) + "</ul>" if violations else "")
-                + f"</td><td>{_e(a['approved_by'])}</td><td>{_pretty_time(a['created_at'])}</td></tr>"
+                + f"</td><td>{_reviewer(a)}</td><td>{_pretty_time(a['created_at'])}</td></tr>"
             )
         parts.append("</tbody></table>")
     else:
@@ -408,7 +471,7 @@ def dossier_html(d: dict[str, Any]) -> str:
         )
         for a in d["audit_entries"]:
             parts.append(
-                f"<tr><td>{_e(a['id'])}</td><td>{_pretty_time(a['created_at'])}</td><td>{_e(a['event_type'])}</td>"
+                f"<tr><td>{_e(a['id'])}</td><td>{_pretty_time(a['created_at'])}</td><td>{_e(audit_event_label(a['event_type']))}</td>"
                 f"<td>{_e(a['actor'])} ({_e(a['actor_role'])})</td><td><code>{_e(a['hash'])}</code></td></tr>"
             )
         parts.append("</tbody></table>")

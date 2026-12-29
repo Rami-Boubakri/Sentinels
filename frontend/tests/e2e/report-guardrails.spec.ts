@@ -70,7 +70,18 @@ test("ggei edits a restructuring offer to an 18-month moratorium and execution i
 
   await expect(card.getByText(/^Blocked by guardrails/)).toBeVisible();
   await expect(card.getByText("moratorium longer than 12 months requires committee approval")).toBeVisible();
-  await expect(card.getByText("Approved by ggei")).toBeVisible();
+  await expect(card.getByText("Blocked by guardrails", { exact: true })).toBeVisible();
+  await expect(card.getByText("Blocked by execution guardrails")).toHaveCount(0);
+  await expect(card.getByText(/^Requested by ggei · /)).toBeVisible();
+  await expect(card.getByText(/Approved by/)).toHaveCount(0);
+
+  // The printable dossier uses the same wording.
+  const auditor = await token(request, "auditor");
+  const dossier = await request.get(`${API}/api/v1/tickets/${ticketId}/export?format=html`, { headers: { Authorization: `Bearer ${auditor}` } });
+  expect(dossier.status()).toBe(200);
+  const html = await dossier.text();
+  expect(html).not.toContain("Blocked by execution guardrails");
+  expect(html).toContain("Requested by ggei");
 });
 
 test("modify dialog validates structured parameters before saving", async ({ page, request }) => {
@@ -107,4 +118,62 @@ test("garanties (French spelling) signs in and lands on the collateral departmen
   await login(page, "garanties");
   await expect(page).toHaveURL(/\/departments\/DIR_GARANTIES$/);
   await expect(page.getByRole("heading", { name: "Collateral Monitoring" })).toBeVisible();
+});
+
+test("report cards list only the parameters that belong to their action type", async ({ page, request }) => {
+  const { ticketId } = await gfeTicket(request);
+  await login(page, "admin");
+  await page.goto(`/tickets/${ticketId}`);
+  const collateral = page.locator("article").filter({ has: page.getByRole("heading", { name: "Collateral Monitoring" }) });
+  await expect(collateral).toBeVisible();
+  // Simulate a legacy Groq report that filled every parameter, including zeros for unrelated ones.
+  const admin = await token(request, "admin");
+  const ticket = await (await request.get(`${API}/api/v1/tickets/${ticketId}`, { headers: { Authorization: `Bearer ${admin}` } })).json();
+  const report = (ticket.reports as { id: number; department_id: string; content: Record<string, unknown> }[]).find((r) => r.department_id === "DIR_GARANTIES")!;
+  const edited = await request.patch(`${API}/api/v1/reports/${report.id}`, {
+    headers: { Authorization: `Bearer ${admin}` },
+    data: {
+      content: {
+        ...report.content,
+        action_type: "update_collateral",
+        parameters: { target_stage: 1, provisioning_rate: 1, credit_limit_change_pct: 0, moratorium_months: 0, rate_reduction_points: 0, collateral_coverage_target: 150 },
+      },
+    },
+  });
+  expect(edited.status()).toBe(200);
+  await page.reload();
+  const params = collateral.locator("dd").filter({ has: page.locator("li") }).first();
+  await expect(collateral.getByText("Collateral coverage target (%): 150")).toBeVisible();
+  for (const label of ["Target IFRS 9 stage", "Provisioning rate (%)", "Credit limit change (%)", "Moratorium (months)", "Rate reduction (points)"]) {
+    await expect(collateral.getByText(label, { exact: false })).toHaveCount(0);
+  }
+  await expect(params).toBeVisible();
+});
+
+test("executed actions say Approved by, and audit events have readable labels", async ({ page, request }) => {
+  const { ticketId, reportId } = await gfeTicket(request);
+  const ggei = await token(request, "ggei");
+  const approved = await request.post(`${API}/api/v1/reports/${reportId}/approve`, { headers: { Authorization: `Bearer ${ggei}` }, data: {} });
+  expect(approved.status()).toBe(200);
+  await login(page, "admin");
+  await page.goto(`/tickets/${ticketId}`);
+  const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "Corporate Credit (GGEI)" }) });
+  if ((await approved.json()).status === "executed") {
+    await expect(card.getByText(/^Executed: /)).toBeVisible();
+    await expect(card.getByText(/^Approved by ggei · /)).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: /sign out|log out/i }).click();
+  await page.waitForURL(/login/);
+  await login(page, "auditor");
+  await page.goto("/audit");
+  const events = page.locator("table tbody tr td:nth-child(3)");
+  await expect(events.first()).toBeVisible();
+  const labels = await events.allTextContents();
+  expect(labels.length).toBeGreaterThan(0);
+  for (const label of labels) {
+    expect(label).not.toMatch(/[._]/);
+    expect(label[0]).toBe(label[0].toUpperCase());
+  }
+  await expect(page.getByRole("cell", { name: "Login succeeded" }).first()).toBeVisible();
 });

@@ -13,7 +13,17 @@ import { Badge, RiskBadge, SlaBadge, StatusBadge } from "@/components/ui/badge";
 import { DEPARTMENTS, EVENT_TYPES, formatDate, formatTnd, humanize, percent, ticketRef } from "@/lib/format";
 import type { HealthInfo, Report, ReportContent } from "@/lib/types";
 import { ExportButton } from "@/features/exports/export-button";
-import { EditReportDialog, PARAMETER_LABELS, type ParameterKey } from "@/features/reports/edit-report-dialog";
+import { ACTION_PARAMETERS, EditReportDialog, PARAMETER_LABELS, type ParameterKey } from "@/features/reports/edit-report-dialog";
+import { actionSummary, reviewerLabel } from "@/lib/audit-labels";
+
+/** Parameters that belong to the action type and carry a value, in the order used by the Modify dialog. */
+function relevantParameters(actionType: string | undefined, parameters: ReportContent["parameters"]): [ParameterKey, number][] {
+  const fields = ACTION_PARAMETERS[actionType ?? ""] ?? [];
+  return fields.flatMap((f) => {
+    const v = parameters?.[f.key];
+    return v == null ? [] : [[f.key, v] as [ParameterKey, number]];
+  });
+}
 
 type Pending = { kind: "approve" | "reject" | "retry" | "edit"; report: Report } | null;
 
@@ -48,9 +58,9 @@ function ReportCard({ report, canAct, activeModel, onAction }: { report: Report;
           <dt className="font-medium text-muted-foreground">Analysis</dt><dd>{c.analysis}</dd>
           <dt className="font-medium text-muted-foreground">Proposed action</dt>
           <dd><span className="font-medium">{humanize(c.action_type)}</span> — {c.proposed_action}</dd>
-          {Object.entries(c.parameters ?? {}).some(([, v]) => v != null) && (<><dt className="font-medium text-muted-foreground">Action parameters</dt>
-            <dd><ul className="flex flex-wrap gap-1">{Object.entries(c.parameters ?? {}).filter(([, v]) => v != null).map(([k, v]) => (
-              <li key={k}><Badge>{PARAMETER_LABELS[k as ParameterKey] ?? humanize(k)}: <span className="tabular-nums">{v}</span></Badge></li>))}</ul></dd></>)}
+          {relevantParameters(c.action_type, c.parameters).length > 0 && (<><dt className="font-medium text-muted-foreground">Action parameters</dt>
+            <dd><ul className="flex flex-wrap gap-1">{relevantParameters(c.action_type, c.parameters).map(([k, v]) => (
+              <li key={k}><Badge>{PARAMETER_LABELS[k]}: <span className="tabular-nums">{v}</span></Badge></li>))}</ul></dd></>)}
           <dt className="font-medium text-muted-foreground">Confidence</dt><dd className="tabular-nums">{percent(c.confidence)}</dd>
           {c.key_factors && c.key_factors.length > 0 && (<><dt className="font-medium text-muted-foreground">Key factors</dt>
             <dd><ul className="flex flex-wrap gap-1">{c.key_factors.map((f) => <li key={f}><Badge>{f}</Badge></li>)}</ul></dd></>)}
@@ -58,9 +68,9 @@ function ReportCard({ report, canAct, activeModel, onAction }: { report: Report;
       )}
       {action && (
         <div className={`mt-3 rounded-md border p-3 text-sm ${action.status === "executed" ? "border-success/40" : "border-danger/40"}`}>
-          <p className="font-semibold">{action.status === "executed" ? "Executed" : "Blocked by guardrails"}: {action.summary}</p>
+          <p className="font-semibold">{action.status === "executed" ? `Executed: ${action.summary}` : action.status === "blocked" ? "Blocked by guardrails" : `${humanize(action.status)}: ${actionSummary(action.summary)}`}</p>
           {action.guardrail_violations.length > 0 && <ul className="mt-1 list-disc pl-5">{action.guardrail_violations.map((v) => <li key={v}>{v}</li>)}</ul>}
-          <p className="mt-1 text-xs text-muted-foreground">Approved by {action.approved_by} · {formatDate(action.created_at)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{reviewerLabel(action.status)} {action.approved_by} · {formatDate(action.created_at)}</p>
         </div>
       )}
       {canAct && (report.status === "pending_review" || report.status === "analysis_failed") && (

@@ -25,6 +25,10 @@ First public release of **Sentinels** — a multi-agent NPL (non-performing loan
 - **Authentication & session hardening:** Argon2id password hashing, JWT access tokens, rotating `HttpOnly; Secure; SameSite=Lax` refresh cookies, session listing / logout-all, account lockout after failed logins, and Redis-backed sliding-window rate limiting.
 - **Deterministic execution guardrails:** blocks out-of-policy approvals before execution (e.g. stage downgrades without credit committee, moratoriums > 12 months, low-confidence actions).
 
+### Fixed
+- **Report outcome presentation:** report cards list only the action parameters that belong to the report's action type; new reports are stored without unrelated parameters, and existing rows are cleaned when read. Guardrail blocks show the title `Blocked by guardrails` (including outcomes stored by earlier builds as `Blocked by execution guardrails`) with the violations below, and are attributed as `Requested by <user>`; executed actions keep `Approved by <user>`. The printable dossier and Customer 360 use the same wording.
+- **Audit event labels:** every audit event type, including namespaced ones such as `auth.logout`, is shown with a consistent sentence-case label in the audit trail and the printable dossier.
+
 ### Changed
 - **CI & security workflows:** PR concurrency cancellation, path-filtered jobs with an always-run `ci-ok` aggregate check, per-job timeouts, and `uv` / Next.js / Playwright / Docker BuildKit caching.
 

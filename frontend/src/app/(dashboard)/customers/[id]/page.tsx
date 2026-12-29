@@ -9,6 +9,7 @@ import { Stat } from "@/components/ui/stat";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { Badge, RiskBadge, StatusBadge } from "@/components/ui/badge";
 import { CoverageBar, StageBadge } from "@/features/customers/charts";
+import { actionSummary, reviewerLabel } from "@/lib/audit-labels";
 import { DEPARTMENTS, EVENT_TYPES, formatDate, formatTnd, humanize, ticketRef } from "@/lib/format";
 
 export default function CustomerDetailPage() {
@@ -135,11 +136,11 @@ export default function CustomerDetailPage() {
                   <tbody>
                     {data.actions.map((a) => (
                       <tr key={a.id}>
-                        <td><span className="font-medium">{humanize(a.action_type)}</span><div className="text-xs text-muted-foreground">{a.summary}</div>
+                        <td><span className="font-medium">{humanize(a.action_type)}</span><div className="text-xs text-muted-foreground">{actionSummary(a.summary)}</div>
                           {a.guardrail_violations.length > 0 && <ul className="mt-1 list-disc pl-4 text-xs text-danger">{a.guardrail_violations.map((v) => <li key={v}>{v}</li>)}</ul>}
                         </td>
                         <td className="hidden sm:table-cell">{DEPARTMENTS[a.department_id] ?? a.department_id}</td>
-                        <td><StatusBadge status={a.status} /><div className="text-xs text-muted-foreground">by {a.approved_by}</div></td>
+                        <td><StatusBadge status={a.status} /><div className="text-xs text-muted-foreground">{reviewerLabel(a.status)} {a.approved_by}</div></td>
                         <td className="hidden md:table-cell"><Link href={`/tickets/${a.ticket_id}`} className="text-primary hover:underline">{ticketRef(a.ticket_id)}</Link></td>
                         <td className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">{formatDate(a.created_at)}</td>
                       </tr>

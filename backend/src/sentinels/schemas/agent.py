@@ -2,9 +2,45 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from sentinels.domain import ActionType, RiskLevel
+
+#: Parameters read by the execution guardrails and the executor, keyed by action type.
+#: Any other parameter is irrelevant to the action and is cleared before storage and display.
+ACTION_PARAMETER_KEYS: dict[ActionType, tuple[str, ...]] = {
+    ActionType.RECLASSIFY_STAGE: ("target_stage",),
+    ActionType.UPDATE_PROVISIONING: ("provisioning_rate",),
+    ActionType.ADJUST_CREDIT_LIMIT: ("credit_limit_change_pct",),
+    ActionType.RESTRUCTURING_OFFER: ("moratorium_months", "rate_reduction_points"),
+    ActionType.UPDATE_COLLATERAL: ("collateral_coverage_target",),
+}
+
+
+def relevant_parameters(action_type: object, parameters: dict[str, Any] | None) -> dict[str, Any]:
+    """Return a copy of ``parameters`` with keys that do not belong to ``action_type`` set to None.
+
+    Works on raw stored JSON, so reports written before this normalisation are cleaned on read.
+    """
+    if not isinstance(parameters, dict):
+        return {}
+    try:
+        keep = ACTION_PARAMETER_KEYS.get(ActionType(str(action_type)), ())
+    except ValueError:
+        keep = ()
+    return {k: (v if k in keep else None) for k, v in parameters.items()}
+
+
+def normalize_report_content(content: dict[str, Any] | None) -> dict[str, Any]:
+    """Copy of a stored report content whose parameters only keep keys relevant to its action type."""
+    if not content:
+        return {}
+    out = dict(content)
+    if isinstance(out.get("parameters"), dict):
+        out["parameters"] = relevant_parameters(out.get("action_type"), out["parameters"])
+    return out
 
 
 class ActionParameters(BaseModel):
@@ -39,6 +75,14 @@ class AgentReport(BaseModel):
         if isinstance(value, int | float) and value > 1:
             return value / 100
         return value
+
+    @model_validator(mode="after")
+    def _drop_irrelevant_parameters(self) -> AgentReport:
+        keep = ACTION_PARAMETER_KEYS.get(ActionType(self.action_type), ())
+        for key in type(self.parameters).model_fields:
+            if key not in keep:
+                setattr(self.parameters, key, None)
+        return self
 
     @field_validator("key_factors")
     @classmethod
