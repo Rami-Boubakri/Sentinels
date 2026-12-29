@@ -52,10 +52,10 @@ class Settings(BaseSettings):
     # LLM
     llm_provider: Literal["auto", "mock", "groq"] = "auto"
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "qwen/qwen3.8-27b"
     groq_base_url: str = "https://api.groq.com/openai/v1"
     llm_timeout_seconds: float = 30.0
-    llm_max_retries: int = Field(default=2, ge=0, le=5)
+    llm_max_retries: int = Field(default=4, ge=0, le=8)
 
     # Orchestration
     agent_max_workers: int = Field(default=4, ge=1, le=16)
