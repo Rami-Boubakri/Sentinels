@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -14,6 +15,12 @@ INSECURE_DEFAULT_SECRET = "dev-only-insecure-secret-change-me-0123456789"  # noq
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore", case_sensitive=False)
+
+    def __init__(self, **values: object) -> None:
+        if "_env_file" not in values and "SENTINELS_ENV_FILE" in os.environ:
+            env_file = os.environ["SENTINELS_ENV_FILE"].strip()
+            values["_env_file"] = env_file or None
+        super().__init__(**values)  # type: ignore[arg-type]
 
     project_name: str = "Sentinels API"
     app_env: Literal["development", "test", "production"] = "development"

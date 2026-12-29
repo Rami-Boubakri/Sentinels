@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -48,3 +50,19 @@ def test_production_accepts_strong_secret(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("SECRET_KEY", "p" * 48)
     assert Settings().secret_key == "p" * 48
+
+
+def test_env_file_disabled_when_sentinels_env_file_blank(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / ".env").write_text("RATE_LIMIT_LOGIN_PER_MINUTE=9999\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("SENTINELS_ENV_FILE", "")
+    assert Settings().rate_limit_login_per_minute == 10
+
+
+def test_env_file_override_loads_explicit_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    custom = tmp_path / "custom.env"
+    custom.write_text("RATE_LIMIT_LOGIN_PER_MINUTE=42\n", encoding="utf-8")
+    monkeypatch.setenv("SENTINELS_ENV_FILE", str(custom))
+    assert Settings().rate_limit_login_per_minute == 42

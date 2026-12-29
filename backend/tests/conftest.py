@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import os
 
+# Tests never read a developer's local .env (rate limits, Redis, secrets, etc.).
+os.environ["SENTINELS_ENV_FILE"] = ""
 # Tests never reuse DATABASE_URL from the shell: they drop and recreate tables.
 os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://sentinels:sentinels@localhost:5432/sentinels_test"
