@@ -1,0 +1,12 @@
+# Secret scanning configuration (gitleaks).
+# Extends the default ruleset. The only exception is the set of synthetic,
+# non-functional Groq-style keys used as fixtures in backend unit tests.
+title = "Sentinels gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic Groq-style API keys used only as unit-test fixtures"
+regexTarget = "secret"
+regexes = ['''^gsk_(TestSe|Pasted|Leaked|supers|Routin)[A-Za-z0-9]*$''']
