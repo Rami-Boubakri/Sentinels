@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     jwt_audience: str = "sentinels-console"
     refresh_token_expire_hours: int = Field(default=8, ge=1, le=24 * 30)
     refresh_cookie_name: str = "sentinels_refresh"
-    # None = auto (Secure flag only when APP_ENV=production, i.e. served over HTTPS).
+    # None = auto (Secure flag only when APP_ENV=production, i.e. served over HTTPS or localhost).
     refresh_cookie_secure: bool | None = None
     max_failed_logins: int = Field(default=5, ge=1, le=100)
     account_lockout_minutes: int = Field(default=15, ge=1, le=24 * 60)
@@ -54,8 +54,12 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "qwen/qwen3.8-27b"
     groq_base_url: str = "https://api.groq.com/openai/v1"
+    # Client-side Groq free-tier throttle defaults (~80% of 10 RPM / 8K TPM documented caps)
+    groq_max_concurrency: int = Field(default=1, ge=1, le=16)
+    groq_rpm: int = Field(default=6, ge=1, le=1000)
+    groq_tpm: int = Field(default=6000, ge=500, le=1_000_000)
     llm_timeout_seconds: float = 30.0
-    llm_max_retries: int = Field(default=2, ge=0, le=5)
+    llm_max_retries: int = Field(default=3, ge=0, le=6)
 
     # Orchestration
     agent_max_workers: int = Field(default=4, ge=1, le=16)
@@ -94,7 +98,7 @@ class Settings(BaseSettings):
     @classmethod
     def _blank_secret_uses_default(cls, value: object) -> object:
         # `.env.example` ships `SECRET_KEY=`; an empty or whitespace-only value means "unset".
-        # Production still rejects the development default in `_production_guard`.
+        # Production still rejects the default in `_production_guard`.
         if value is None or (isinstance(value, str) and not value.strip()):
             return INSECURE_DEFAULT_SECRET
         return value
@@ -115,6 +119,10 @@ class Settings(BaseSettings):
         if self.llm_provider == "auto":
             return "groq" if self.groq_api_key else "mock"
         return self.llm_provider
+
+    @property
+    def resolved_llm_model(self) -> str:
+        return self.groq_model if self.resolved_llm_provider == "groq" else "mock"
 
     @property
     def is_sqlite(self) -> bool:

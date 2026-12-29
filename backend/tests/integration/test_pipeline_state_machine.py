@@ -103,3 +103,48 @@ def test_dashboards_have_real_numbers(client, auth) -> None:  # type: ignore[no-
 
 def test_unknown_customer_rejected(client, auth) -> None:  # type: ignore[no-untyped-def]
     assert submit(client, auth("operator"), "CUST-NOP-999", "early_warning", "x" * 40).status_code == 404
+
+
+def test_retry_analysis_failed_report_with_rbac_and_audit(client, auth, db) -> None:  # type: ignore[no-untyped-def]
+    from sentinels.domain import ReportStatus
+    from sentinels.models import AuditLog, Report
+
+    rep = _first_report(client, auth, "DIR_RISQUE")
+    row = db.get(Report, rep["id"])
+    assert row is not None
+    row.status = ReportStatus.ANALYSIS_FAILED
+    row.llm_error = "LLMError: Groq completion failed: HTTP 429"
+    db.commit()
+
+    # Wrong department cannot see/retry; auditor/operator cannot act
+    assert client.post(f"/api/v1/reports/{rep['id']}/retry", headers=auth("garanties")).status_code == 404
+    assert client.post(f"/api/v1/reports/{rep['id']}/retry", headers=auth("auditor")).status_code == 403
+    assert client.post(f"/api/v1/reports/{rep['id']}/retry", headers=auth("operator")).status_code == 403
+
+    # Matching department worker can re-run analysis
+    res = client.post(f"/api/v1/reports/{rep['id']}/retry", headers=auth("risque"))
+    assert res.status_code == 202, res.text
+    assert res.json() == {"status": "reanalyzing", "report_id": rep["id"]}
+
+    after = client.get(f"/api/v1/reports/{rep['id']}", headers=auth("risque")).json()
+    assert after["status"] == "pending_review"
+    assert after["llm_error"] is None
+    assert after["version"] == 2
+
+    retry_audit = (
+        db.query(AuditLog)
+        .filter(AuditLog.event_type == "report_retry", AuditLog.entity_id == str(rep["id"]))
+        .first()
+    )
+    assert retry_audit is not None
+    assert retry_audit.actor == "risque"
+
+
+def test_health_reports_version_provider_and_model(client) -> None:  # type: ignore[no-untyped-def]
+    res = client.get("/health")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "ok"
+    assert body["version"] == "1.0.0"
+    assert body["llm_provider"] == "mock"
+    assert body["llm_model"] == "mock"
