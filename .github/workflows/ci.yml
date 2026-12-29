@@ -161,7 +161,7 @@ jobs:
           uv run alembic upgrade head
           uv run python -m sentinels.seeds
           nohup uv run uvicorn sentinels.main:app --port 8000 > ../backend.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf http://localhost:8000/health && break; sleep 1; done
           python3 ../scripts/demo_scenarios.py
       - name: Build and start frontend
         working-directory: frontend
@@ -169,7 +169,7 @@ jobs:
           npm ci
           npm run build
           nohup npx next start -p 3000 > ../frontend.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://localhost:3000/login > /dev/null && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf http://localhost:3000/login > /dev/null && break; sleep 1; done
       - name: Resolve Playwright version
         id: pw
         working-directory: frontend
@@ -182,8 +182,15 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - name: Install Playwright Chromium
         working-directory: frontend
+        timeout-minutes: 8
+        # apt mirrors on hosted runners occasionally stall; bound each attempt and retry.
         run: |
-          npx playwright install-deps chromium
+          for attempt in 1 2 3; do
+            if timeout 150 npx playwright install-deps chromium; then break; fi
+            if [ "$attempt" = 3 ]; then echo "::error::playwright install-deps failed after 3 attempts"; exit 1; fi
+            echo "::warning::install-deps attempt $attempt failed or stalled; retrying"
+            sleep 5
+          done
           if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
             npx playwright install chromium
           fi
