@@ -178,6 +178,7 @@ def edit(db: Session, report: Report, user: Principal, content: AgentReport | di
         )
     before = {
         "action_type": report.action_type,
+        "parameters": dict((report.content or {}).get("parameters") or {}),
         "risk_level": report.risk_level,
         "confidence": report.confidence,
     }
@@ -200,6 +201,7 @@ def edit(db: Session, report: Report, user: Principal, content: AgentReport | di
             "before": before,
             "after": {
                 "action_type": validated.action_type,
+                "parameters": validated.parameters.model_dump(mode="json"),
                 "risk_level": validated.risk_level,
                 "confidence": validated.confidence,
             },

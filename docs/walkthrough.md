@@ -147,22 +147,30 @@ Click **Submit event**.
 ### Step 6.2 — Department Worker: Approve (Executed) & Guardrail Block
 
 1. **Approval that executes cleanly:**
-   - Sign in as `garanties` / `Sentinels!Demo2026` (or `risque`): you land directly on your department workspace (`/departments/DIR_GARANTIES` or `/departments/DIR_RISQUE`; visiting `/dashboard` also redirects here automatically) → click your new ticket.
-   - Click **Approve & execute** → confirm.
+   - Sign in as `risque` / `Sentinels!Demo2026`: you land directly on your department workspace (`/departments/DIR_RISQUE`; visiting `/dashboard` also redirects here automatically) → click your new ticket (e.g., `TKT-0181`).
+   - On the **Risk Surveillance** report, click **Approve & execute** → **Approve & execute** in the confirmation dialog.
    - **Expected output:** Report status changes to `Executed` with a green card, e.g.:
-     `Executed: Collateral top-up requested to reach 150.0% coverage` (with `Approved by garanties`).
+     `Executed: Risk classification updated to IFRS 9 Stage 2` (with `Approved by risque`).
 
 2. **Approval blocked by deterministic policy guardrails:**
-   - Sign in as `recouvrement` / `Sentinels!Demo2026` (or `ggei` on Option B), open the same ticket.
-   - Click **Modify** on the department's report:
-     - Set **Action type** to `Restructuring offer`
-     - Set **Moratorium (months)** to `18` (exceeds the 12-month policy cap)
-     - Set **Confidence** to `0.90`
-     - Save changes (**Expected:** badge `Human edited`, `v2`).
-   - Now click **Approve & execute** → confirm.
+   - Sign out and sign in as `ggei` / `Sentinels!Demo2026` (Corporate Credit (GGEI)), then open the same `CUST-GFE-006` ticket.
+   - On the **Corporate Credit (GGEI)** report, click **Modify**. The **Modify report** dialog opens with these fields:
+     - **Analysis** (text)
+     - **Action type** (select: `Reclassify stage`, `Update provisioning`, `Adjust credit limit`, `Restructuring offer`, `Update collateral`, `Flag anomaly`, `Field visit`, `Recovery procedure`, `Regulatory report`, `Monitor`, `No action`; options outside the department's mandate are disabled and marked `(outside department mandate)`)
+     - **Proposed action** (free-text description)
+     - **Action parameters** (a section that changes with the selected action type)
+     - **Risk level** (select) and **Confidence (%)** (0–100)
+   - Set **Action type** to `Restructuring offer`. The **Action parameters** section then shows **Moratorium (months)** and **Rate reduction (points)**.
+   - Set **Moratorium (months)** to `18` (exceeds the 12-month policy cap). Leave **Rate reduction (points)** as it is.
+   - Set **Confidence (%)** to `90` (the UI uses percentages, so 90 means 0.90).
+   - Click **Save changes**. **Expected:** the dialog closes, and the GGEI report card shows the badges `Human edited` and `v2`, plus `Moratorium (months): 18` under **Action parameters**.
+   - Now click **Approve & execute** → **Approve & execute** in the confirmation dialog.
    - **Expected output:** Report status changes to `Blocked` with a red card:
-     `Blocked by guardrails` and violation `moratorium longer than 12 months requires committee approval`.
-   - *(Alternative guardrail test as `risque`: edit a Stage 2/3 customer's report to `Reclassify stage` with `target_stage: 1` → blocked with `stage downgrade requires credit committee approval`.)*
+     `Blocked by guardrails: Blocked by execution guardrails`, the violation `moratorium longer than 12 months requires committee approval`, and `Approved by ggei`.
+   - *(Compliant counterpart: `Moratorium (months)` of `12` or less is executed as `Executed: Restructuring offer issued (N-month moratorium)`.)*
+   - *(Alternative guardrail test as `risque`, on a report that is still `Pending review` for a Stage 2/3 customer: click **Modify**, set **Action type** to `Reclassify stage`, set **Target IFRS 9 stage** to `1`, click **Save changes**, then **Approve & execute** → blocked with `stage upgrades (risk reduction) require credit committee approval`.)*
+
+> **Department accounts:** the Collateral Monitoring login is `garanties` (French spelling, not `guarantees`); the password is `Sentinels!Demo2026`. Usernames are case-sensitive. After signing in, `garanties` lands on `/departments/DIR_GARANTIES`. If the account was locked by repeated failed attempts, it unlocks automatically after 15 minutes, or `admin` can unlock it under **Users**.
 
 3. **Reject & Re-analyse / Re-run analysis recovery:**
    - Clicking **Reject & re-analyse** (requires a reason) triggers a new AI pass (`v2`, costs 1 Groq call).
@@ -225,7 +233,7 @@ Sign in as `admin` / `Sentinels!Demo2026`:
      }
    }
    ```
-   - **Expected output:** Requests 1–10 return `401`; requests 11–12 return **`429`** (enforced by Redis sliding window at `RATE_LIMIT_LOGIN_PER_MINUTE=10`). Wait 60 seconds before signing in again from the same IP.
+   - **Expected output:** Requests 1–10 return `401`; requests 11–12 return **`429`** (enforced by Redis sliding window at `RATE_LIMIT_LOGIN_PER_MINUTE=10`). After this test, wait 60 seconds before signing in again from the same IP (in the browser or with PowerShell); until then, any sign-in from this machine returns `429 Too many login attempts`.
 
 ---
 

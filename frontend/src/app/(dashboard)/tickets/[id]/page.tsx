@@ -13,7 +13,7 @@ import { Badge, RiskBadge, SlaBadge, StatusBadge } from "@/components/ui/badge";
 import { DEPARTMENTS, EVENT_TYPES, formatDate, formatTnd, humanize, percent, ticketRef } from "@/lib/format";
 import type { HealthInfo, Report, ReportContent } from "@/lib/types";
 import { ExportButton } from "@/features/exports/export-button";
-import { EditReportDialog } from "@/features/reports/edit-report-dialog";
+import { EditReportDialog, PARAMETER_LABELS, type ParameterKey } from "@/features/reports/edit-report-dialog";
 
 type Pending = { kind: "approve" | "reject" | "retry" | "edit"; report: Report } | null;
 
@@ -48,6 +48,9 @@ function ReportCard({ report, canAct, activeModel, onAction }: { report: Report;
           <dt className="font-medium text-muted-foreground">Analysis</dt><dd>{c.analysis}</dd>
           <dt className="font-medium text-muted-foreground">Proposed action</dt>
           <dd><span className="font-medium">{humanize(c.action_type)}</span> — {c.proposed_action}</dd>
+          {Object.entries(c.parameters ?? {}).some(([, v]) => v != null) && (<><dt className="font-medium text-muted-foreground">Action parameters</dt>
+            <dd><ul className="flex flex-wrap gap-1">{Object.entries(c.parameters ?? {}).filter(([, v]) => v != null).map(([k, v]) => (
+              <li key={k}><Badge>{PARAMETER_LABELS[k as ParameterKey] ?? humanize(k)}: <span className="tabular-nums">{v}</span></Badge></li>))}</ul></dd></>)}
           <dt className="font-medium text-muted-foreground">Confidence</dt><dd className="tabular-nums">{percent(c.confidence)}</dd>
           {c.key_factors && c.key_factors.length > 0 && (<><dt className="font-medium text-muted-foreground">Key factors</dt>
             <dd><ul className="flex flex-wrap gap-1">{c.key_factors.map((f) => <li key={f}><Badge>{f}</Badge></li>)}</ul></dd></>)}
