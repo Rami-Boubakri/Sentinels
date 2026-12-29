@@ -3,12 +3,16 @@
     Generates a production .env.prod file for Sentinels with CSPRNG secrets and atomic file writes.
 .DESCRIPTION
     Creates strong random SECRET_KEY, AUDIT_HMAC_KEY, and POSTGRES_PASSWORD, prompts securely
-    for GROQ_API_KEY without echoing it, and writes .env.prod atomically with retries so
-    OneDrive or antivirus file locks on Windows do not interrupt setup.
+    for GROQ_API_KEY without echoing it, validates that it looks like a Groq key, and writes
+    .env.prod atomically with retries so OneDrive or antivirus file locks on Windows do not
+    interrupt setup. In the hidden prompt Ctrl+V does not paste in Windows PowerShell 5.1
+    (it inserts a control character); right-click to paste, or use -FromClipboard.
 .EXAMPLE
     .\scripts\prod-setup.ps1
 .EXAMPLE
     .\scripts\prod-setup.ps1 -SeedProfile large -Force
+.EXAMPLE
+    .\scripts\prod-setup.ps1 -Force -FromClipboard
 #>
 [CmdletBinding()]
 param(
@@ -16,7 +20,8 @@ param(
     [string]$SeedProfile = "large",
     [string]$GroqModel = "qwen/qwen3.8-27b",
     [string]$OutputPath = ".env.prod",
-    [switch]$Force
+    [switch]$Force,
+    [switch]$FromClipboard
 )
 
 Set-StrictMode -Version Latest
@@ -43,6 +48,38 @@ function Read-SecretValue {
     } finally {
         [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
     }
+}
+
+function ConvertTo-CleanGroqKey {
+    param([AllowNull()][AllowEmptyString()][string]$Value)
+    if ([string]::IsNullOrEmpty($Value)) { return "" }
+    # Drop whitespace and control characters (for example 0x16, which Ctrl+V inserts in a hidden prompt).
+    return [regex]::Replace($Value, '[\s\p{Cc}]', '')
+}
+
+function Test-GroqKeyFormat {
+    param([AllowNull()][AllowEmptyString()][string]$Value)
+    return ($Value -cmatch '^gsk_[A-Za-z0-9]{20,}$')
+}
+
+function Get-GroqKeyWarning {
+    param([int]$Length)
+    return "That does not look like a Groq key (got $Length characters). In this prompt Ctrl+V does not paste; right-click to paste, or rerun with -FromClipboard."
+}
+
+function Read-GroqKeyFromClipboard {
+    $clip = $null
+    try {
+        $clip = Get-Clipboard -Raw -ErrorAction Stop
+    } catch {
+        throw "Could not read the clipboard. Copy your Groq key (starts with gsk_) and rerun with -FromClipboard."
+    }
+    if ($clip -is [array]) { $clip = $clip -join "" }
+    $candidate = ConvertTo-CleanGroqKey -Value ([string]$clip)
+    if (-not (Test-GroqKeyFormat -Value $candidate)) {
+        throw "The clipboard does not hold a Groq key (got $($candidate.Length) characters). Copy the key that starts with gsk_ and rerun with -FromClipboard."
+    }
+    return $candidate
 }
 
 function Write-FileAtomicWithRetry {
@@ -95,10 +132,20 @@ $auditHmacKey = New-RandomToken -ByteLength 48
 $postgresPassword = New-RandomToken -ByteLength 24
 
 $groqKey = ""
-while (-not $groqKey) {
-    $groqKey = Read-SecretValue -Prompt "Enter your GROQ_API_KEY (input hidden)"
-    if (-not $groqKey) {
-        Write-Warning "GROQ_API_KEY is required for production Groq mode. Press Ctrl+C to cancel."
+if ($FromClipboard) {
+    $groqKey = Read-GroqKeyFromClipboard
+} else {
+    Write-Host "Paste tip: in this hidden prompt Ctrl+V does not paste. Right-click to paste, or rerun with -FromClipboard."
+    while (-not $groqKey) {
+        $rawEntered = Read-SecretValue -Prompt "Enter your GROQ_API_KEY (input hidden)"
+        $entered = ConvertTo-CleanGroqKey -Value $rawEntered
+        if (-not $rawEntered) {
+            Write-Warning "GROQ_API_KEY is required for production Groq mode. Press Ctrl+C to cancel."
+        } elseif (-not (Test-GroqKeyFormat -Value $entered)) {
+            Write-Warning (Get-GroqKeyWarning -Length $rawEntered.Length)
+        } else {
+            $groqKey = $entered
+        }
     }
 }
 
@@ -136,6 +183,7 @@ Write-Host ""
 Write-Host "Wrote $OutputPath successfully (gitignored)." -ForegroundColor Green
 Write-Host "  SEED_PROFILE : $SeedProfile"
 Write-Host "  LLM_PROVIDER : groq"
+Write-Host "  GROQ_API_KEY : $($groqKey.Substring(0, 4))... ($($groqKey.Length) characters)"
 Write-Host "  GROQ_MODEL   : $GroqModel"
 Write-Host "  AUDIT_HMAC   : enabled (64-char CSPRNG key)"
 Write-Host ""

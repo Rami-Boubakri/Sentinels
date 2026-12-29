@@ -22,6 +22,9 @@ _RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 _MAX_RETRY_WAIT_SECONDS = 65.0
 _MAX_OUTPUT_TOKENS = 1500
 _SECRET_RE = re.compile(r"(?:gsk_[A-Za-z0-9_\-]+|Bearer\s+\S+)", re.IGNORECASE)
+GROQ_KEY_RE = re.compile(r"^gsk_[A-Za-z0-9]{20,}$")
+_KEY_NOISE_RE = re.compile(r"[\s\x00-\x1f\x7f-\x9f]")
+_ERROR_SNIPPET_CHARS = 120
 _JSON_FALLBACK_REMINDER = (
     "\nOutput ONLY a single valid JSON object with no markdown fences, commentary, or <think> tags."
 )
@@ -85,8 +88,24 @@ def _extract_groq_error(resp: httpx.Response) -> tuple[str | None, str | None, s
     return code, err_type, message
 
 
+def _body_snippet(resp: httpx.Response, api_key: str = "") -> str | None:
+    """Return a short sanitized excerpt of a non-Groq-JSON error body, or None when it is empty."""
+    text = resp.text
+    if api_key:
+        text = text.replace(api_key, "[redacted]")
+    text = "".join(ch if ch.isprintable() or ch.isspace() else " " for ch in text)
+    snippet = _sanitize_error_text(text, _ERROR_SNIPPET_CHARS)
+    return snippet
+
+
 def _format_groq_error(
-    status_code: int, err_code: str | None, err_type: str | None, err_message: str | None
+    status_code: int,
+    err_code: str | None,
+    err_type: str | None,
+    err_message: str | None,
+    body_snippet: str | None = None,
+    *,
+    empty_body: bool = False,
 ) -> str:
     label = err_code or err_type
     if label and err_message:
@@ -95,7 +114,32 @@ def _format_groq_error(
         return f"Groq completion failed: HTTP {status_code} ({label})"
     if err_message:
         return f"Groq completion failed: HTTP {status_code} ({err_message})"
+    if body_snippet:
+        return f"Groq completion failed: HTTP {status_code} (non-JSON response: {body_snippet})"
+    if empty_body:
+        return f"Groq completion failed: HTTP {status_code} (empty response body)"
     return f"Groq completion failed: HTTP {status_code}"
+
+
+def _describe_groq_error(
+    resp: httpx.Response, api_key: str = ""
+) -> tuple[str, str | None, str | None, str | None]:
+    """Return (formatted message, error code, error type, error message) for a Groq error response."""
+    err_code, err_type, err_message = _extract_groq_error(resp)
+    snippet: str | None = None
+    empty_body = False
+    if not (err_code or err_type or err_message):
+        snippet = _body_snippet(resp, api_key)
+        empty_body = snippet is None
+    formatted = _format_groq_error(
+        resp.status_code, err_code, err_type, err_message, snippet, empty_body=empty_body
+    )
+    return formatted, err_code, err_type, err_message
+
+
+def normalize_groq_api_key(api_key: str) -> str:
+    """Strip whitespace and control characters that can slip in when a key is pasted."""
+    return _KEY_NOISE_RE.sub("", api_key)
 
 
 def _is_json_validate_error(err_code: str | None, err_message: str | None) -> bool:
@@ -226,8 +270,15 @@ class GroqProvider:
     ) -> None:
         if not api_key:
             raise LLMError("GROQ_API_KEY is not configured")
+        cleaned_key = normalize_groq_api_key(api_key)
+        if not GROQ_KEY_RE.fullmatch(cleaned_key):
+            raise LLMError(
+                f"GROQ_API_KEY looks malformed ({len(api_key)} chars); expected gsk_ followed by at least "
+                "20 letters or digits. Rerun scripts/prod-setup with -FromClipboard."
+            )
+        self._api_key = cleaned_key
         self._client = httpx.Client(
-            base_url=base_url, timeout=timeout, headers={"Authorization": f"Bearer {api_key}"}
+            base_url=base_url, timeout=timeout, headers={"Authorization": f"Bearer {cleaned_key}"}
         )
         self._model = model
         self._max_retries = max_retries
@@ -293,8 +344,7 @@ class GroqProvider:
                     },
                 )
                 if resp.status_code in _RETRYABLE_STATUSES:
-                    err_code, err_type, err_message = _extract_groq_error(resp)
-                    last_error = _format_groq_error(resp.status_code, err_code, err_type, err_message)
+                    last_error, err_code, err_type, err_message = _describe_groq_error(resp, self._api_key)
                     delay = _retry_delay(attempt, resp)
                     if self._throttle is not None and resp.status_code == 429:
                         self._throttle.penalize(delay)
@@ -315,8 +365,7 @@ class GroqProvider:
                         continue
                     raise LLMError(last_error)
                 if resp.status_code >= 400:
-                    err_code, err_type, err_message = _extract_groq_error(resp)
-                    formatted = _format_groq_error(resp.status_code, err_code, err_type, err_message)
+                    formatted, err_code, err_type, err_message = _describe_groq_error(resp, self._api_key)
                     log.warning(
                         "groq non-retryable response",
                         extra={

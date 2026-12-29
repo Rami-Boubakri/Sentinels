@@ -18,11 +18,45 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+
+function Get-EnvProdValue {
+    param([string]$Path, [string]$Name)
+    $found = $null
+    foreach ($line in (Get-Content -LiteralPath $Path)) {
+        if ($line -match "^\s*(?:export\s+)?$Name\s*=(.*)$") {
+            $found = $Matches[1].Trim()
+        }
+    }
+    if ($null -ne $found -and $found.Length -ge 2) {
+        $first = $found.Substring(0, 1)
+        if (($first -eq '"' -or $first -eq "'") -and $found.EndsWith($first)) {
+            $found = $found.Substring(1, $found.Length - 2)
+        }
+    }
+    return $found
+}
+
+function Assert-GroqKeyConfigured {
+    param([string]$Path)
+    $provider = Get-EnvProdValue -Path $Path -Name "LLM_PROVIDER"
+    # docker-compose.prod.yml defaults LLM_PROVIDER to groq when it is not set.
+    if ($null -ne $provider -and $provider -ne "" -and $provider.ToLowerInvariant() -ne "groq") { return }
+    $raw = Get-EnvProdValue -Path $Path -Name "GROQ_API_KEY"
+    if ($null -eq $raw) { $raw = "" }
+    $key = [regex]::Replace($raw, '[\s\p{Cc}]', '')
+    if ($key -cnotmatch '^gsk_[A-Za-z0-9]{20,}$') {
+        throw "$Path has a GROQ_API_KEY that does not look like a Groq key (got $($key.Length) characters; expected gsk_ followed by at least 20 letters or digits). Copy your Groq key, then rerun .\scripts\prod-setup.ps1 -Force -FromClipboard"
+    }
+}
+
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Push-Location $repoRoot
 try {
     if (-not (Test-Path -LiteralPath $EnvFile)) {
         throw "$EnvFile not found. Run .\scripts\prod-setup.ps1 first."
+    }
+    if ($Action -eq "up" -or $Action -eq "reset") {
+        Assert-GroqKeyConfigured -Path $EnvFile
     }
     $composeArgs = @("compose", "-f", "docker-compose.yml", "-f", "docker-compose.prod.yml", "--env-file", $EnvFile)
 

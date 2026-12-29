@@ -49,6 +49,8 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 
 > The first line only affects the current PowerShell window; Windows blocks local scripts by default.
 
+> **Pasting the key:** in the hidden `GROQ_API_KEY` prompt, **Ctrl+V does not paste** in Windows PowerShell 5.1; it inserts an invisible control character instead. **Right-click** to paste, or copy the key and run `.\scripts\prod-setup.ps1 -Force -FromClipboard`, which reads the key from the clipboard. The script checks that the key looks like a Groq key (`gsk_` followed by letters and digits) and asks again if it does not. On success it prints only the key's prefix and length, for example `GROQ_API_KEY : gsk_... (56 characters)`.
+
 **Expected prompt & output:**
 ```text
 === Sentinels v1.0.0 Production Setup ===
@@ -58,6 +60,7 @@ Enter your GROQ_API_KEY (input hidden): ********
 Wrote .env.prod successfully (gitignored).
   SEED_PROFILE : large
   LLM_PROVIDER : groq
+  GROQ_API_KEY : gsk_... (56 characters)
   GROQ_MODEL   : qwen/qwen3.8-27b
   AUDIT_HMAC   : enabled (64-char CSPRNG key)
 ```
@@ -233,7 +236,14 @@ Sign in as `admin` / `Sentinels!Demo2026`:
 
 ---
 
-## 8. Teardown
+## 8. Troubleshooting
+
+- **`Analysis failed: HTTP 400` with no error code** on every department report means `GROQ_API_KEY` in `.env.prod` is malformed (for example a single control character stored by Ctrl+V in the hidden prompt). Rerun setup: copy the key, then `.\scripts\prod-setup.ps1 -Force -FromClipboard`, then `.\scripts\prod-up.ps1 -Action reset`. `prod-up.ps1` now refuses to start when the key does not look like a Groq key, and the backend reports `GROQ_API_KEY looks malformed (N chars)` instead of calling Groq.
+- **`HTTP 429`** means the Groq free-tier quota (requests per minute or per day) was reached. Wait, then use **Re-run analysis** on the failed reports.
+
+---
+
+## 9. Teardown
 
 Stop the production stack (keeping database volume):
 ```powershell

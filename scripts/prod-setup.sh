@@ -33,10 +33,29 @@ SECRET_KEY="$(gen_token 48)"
 AUDIT_HMAC_KEY="$(gen_token 48)"
 POSTGRES_PASSWORD="$(gen_token 24)"
 
+normalize_groq_key() {
+  # Drop whitespace and control characters (for example a stray paste control character).
+  printf '%s' "$1" | LC_ALL=C tr -d '[:space:][:cntrl:]'
+}
+
 GROQ_API_KEY=""
 while [[ -z "${GROQ_API_KEY}" ]]; do
-  read -r -s -p "Enter your GROQ_API_KEY (input hidden): " GROQ_API_KEY
+  entered=""
+  if ! read -r -s -p "Enter your GROQ_API_KEY (input hidden): " entered; then
+    echo "" >&2
+    echo "No GROQ_API_KEY entered (end of input)." >&2
+    exit 1
+  fi
   echo ""
+  raw_length=${#entered}
+  entered="$(normalize_groq_key "${entered}")"
+  if [[ ${raw_length} -eq 0 ]]; then
+    echo "GROQ_API_KEY is required for production Groq mode. Press Ctrl+C to cancel." >&2
+  elif [[ ! "${entered}" =~ ^gsk_[A-Za-z0-9]{20,}$ ]]; then
+    echo "That does not look like a Groq key (got ${raw_length} characters). Paste the key that starts with gsk_ and try again." >&2
+  else
+    GROQ_API_KEY="${entered}"
+  fi
 done
 
 TMP_FILE="$(mktemp "${REPO_ROOT}/.env.prod.tmp.XXXXXX")"
@@ -75,5 +94,6 @@ mv -f "${TMP_FILE}" "${TARGET}"
 trap - EXIT
 
 echo "Wrote .env.prod (chmod 600, gitignored)."
+echo "  GROQ_API_KEY : ${GROQ_API_KEY:0:4}... (${#GROQ_API_KEY} characters)"
 echo "Start production stack with:"
 echo "  docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.prod up --build -d --wait"

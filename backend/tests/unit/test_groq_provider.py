@@ -29,7 +29,7 @@ def _make_provider(
     throttle: GroqThrottle | None = None,
 ) -> GroqProvider:
     provider = GroqProvider(
-        api_key="test-secret-key-never-leak",
+        api_key="gsk_TestSecretKeyNeverLeak0123",
         model="qwen/qwen3.8-27b",
         base_url="https://api.groq.com/openai/v1",
         timeout=5.0,
@@ -91,7 +91,7 @@ def test_404_fails_fast_without_retrying(monkeypatch: pytest.MonkeyPatch) -> Non
         _make_provider(handler, max_retries=3).complete(_REQ)
     assert calls["n"] == 1
     assert slept == []
-    assert "test-secret-key-never-leak" not in str(exc_info.value)
+    assert "gsk_TestSecretKeyNeverLeak0123" not in str(exc_info.value)
 
 
 def test_503_exhausts_retries_with_exponential_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -291,7 +291,7 @@ def test_400_json_validate_failed_surfaces_error_code_if_fallback_also_fails() -
         _make_provider(handler, max_retries=3).complete(_REQ)
     assert calls["n"] == 2
     assert "gsk_supersecret12345" not in str(exc_info.value)
-    assert "test-secret-key-never-leak" not in str(exc_info.value)
+    assert "gsk_TestSecretKeyNeverLeak0123" not in str(exc_info.value)
 
 
 def test_400_non_json_error_fails_fast_and_surfaces_code_and_message() -> None:
@@ -332,3 +332,75 @@ def test_parse_report_strips_think_tags_and_code_fences() -> None:
     report = parse_report(raw, PROFILES["DIR_RISQUE"])
     assert report.action_type == "reclassify_stage"
     assert report.risk_level == "high"
+
+
+def test_malformed_api_key_raises_clear_error_without_network_call() -> None:
+    reset_groq_request_count()
+    with pytest.raises(LLMError, match=r"GROQ_API_KEY looks malformed \(1 chars\); expected gsk_"):
+        GroqProvider("\x16", "qwen/qwen3.8-27b", "https://api.groq.com/openai/v1", 5.0, 1)
+    with pytest.raises(LLMError, match="looks malformed"):
+        GroqProvider("not-a-groq-key", "qwen/qwen3.8-27b", "https://api.groq.com/openai/v1", 5.0, 1)
+    assert groq_request_count() == 0
+
+
+def test_api_key_paste_noise_is_stripped_before_use() -> None:
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req.headers["authorization"])
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    provider = GroqProvider("\x16 gsk_PastedKey0123456789abcdef\r\n", "m", "https://example.test", 5, 0)
+    provider._client = httpx.Client(
+        base_url="https://example.test",
+        transport=httpx.MockTransport(handler),
+        headers=provider._client.headers,
+    )
+    provider.complete(_REQ)
+    assert seen == ["Bearer gsk_PastedKey0123456789abcdef"]
+
+
+def test_400_empty_body_reports_empty_response_body() -> None:
+    def handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, content=b"")
+
+    with pytest.raises(LLMError, match=r"HTTP 400 \(empty response body\)"):
+        _make_provider(handler, max_retries=1).complete(_REQ)
+
+
+def test_400_non_json_body_includes_sanitized_snippet() -> None:
+    def handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            text="Bad   Request\n\nAuthorization: Bearer gsk_LeakedValue123 and " + "x" * 300,
+            headers={"content-type": "text/plain"},
+        )
+
+    with pytest.raises(LLMError) as exc_info:
+        _make_provider(handler, max_retries=1).complete(_REQ)
+    message = str(exc_info.value)
+    assert message.startswith(
+        "Groq completion failed: HTTP 400 (non-JSON response: Bad Request Authorization:"
+    )
+    assert "gsk_LeakedValue123" not in message
+    assert "[redacted]" in message
+    snippet = message.split("non-JSON response: ", 1)[1].rstrip(")")
+    assert len(snippet) <= 120
+
+
+def test_400_json_body_without_groq_error_includes_snippet() -> None:
+    def handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"detail": "unexpected shape"})
+
+    with pytest.raises(LLMError, match="non-JSON response"):
+        _make_provider(handler, max_retries=0).complete(_REQ)
+
+
+def test_503_non_json_body_snippet_after_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sentinels.agents.llm.groq.time.sleep", lambda _s: None)
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, text="<html>upstream unavailable</html>")
+
+    with pytest.raises(LLMError, match=r"HTTP 503 \(non-JSON response: <html>upstream unavailable</html>\)"):
+        _make_provider(handler, max_retries=1).complete(_REQ)
