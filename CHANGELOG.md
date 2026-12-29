@@ -1,45 +1,33 @@
 # Changelog
 
-## [1.2.0] - 2026-12-29
+All notable changes to Sentinels are documented in this file.
+This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-12-29
+
+First public release of **Sentinels** — a multi-agent NPL (non-performing loan) early-warning and credit-risk decision-support platform built for the Tunisian banking context (BCT Circular 91-24 / 2023-02 and IFRS 9).
 
 ### Added
-- **Deterministic synthetic test data profiles (`sentinels.seeds.synthetic`):** `demo` (7 fixed fixtures, default), `large` (+500 synthetic `SYN-*` Tunisian banking customers, 180 tickets across all 7 departments, 15 quarantined events), and `stress` (+5,000 synthetic customers, 1,000 tickets, 40 quarantined events). Supports `--profile` / `--seed` CLI flags and `SEED_PROFILE` / `SEED_RANDOM_SEED` in `.env` and Docker Compose. Enforces BCT Circular 91-24 / 2023-02 ↔ DPD ↔ IFRS 9 stage consistency, log-normal TND exposures, deliberate edge cases, and a valid SHA-256/HMAC audit hash chain. Documented in `docs/test-data.md`.
-- **Scale & query performance (`0004_scale_indexes`):** SQL-aggregated portfolio summaries in `GET /api/v1/customers`, per-page ticket-count scoping, `selectinload(Ticket.reports)` on `GET /api/v1/tickets` (eliminating N+1 queries), single-query SQL SLA & department aggregations on `GET /api/v1/dashboards/unified`, and database indexes on `customers`, `tickets`, and `reports`.
+- **Multi-agent credit-risk orchestration:** 7 specialised department analysis agents (`DIR_RISQUE`, `DIR_GGEI`, `DIR_DATA`, `DIR_SFAX`, `DIR_ALM`, `DIR_GARANTIES`, `DIR_RECOUVREMENT`) routed by deterministic rules (`routing_matrix.py`), human review (approve, reject with re-analysis, modify, and **Re-run analysis** recovery for failed reports), and policy-guarded execution agents.
+- **LLM providers & free-tier Groq throttle:** deterministic offline mock provider (`mock`) for reproducible offline demos, plus a hardened Groq provider (`qwen/qwen3.8-27b`) with process-wide concurrency capping, dual RPM/TPM token buckets, shared 429 cooldown, `Retry-After` handling, exponential backoff with jitter, and fail-fast 4xx handling.
+- **Customer 360 & portfolio analytics:** `/customers` and `/customers/[id]` with BCT classification, IFRS 9 stage, collateral coverage, DPD, exposure trends, and full ticket/report/action history.
+- **Compliance exports:** tamper-evident JSON/CSV audit exports and printable HTML ticket dossiers carrying SHA-256 fingerprints.
+- **Admin RBAC & SLA tracking:** user management console (`/admin/users`) for create, lock/unlock, disable, password reset, and role/department updates; per-ticket SLA badges (`on_track`, `at_risk`, `breached`, `met`) and unified/department dashboards with live SSE updates.
+- **Deterministic synthetic Tunisian banking datasets (`sentinels.seeds.synthetic`):** `demo` (7 fixtures), `large` (+500 `SYN-*` corporate accounts, 180 tickets, 15 quarantined events), and `stress` (+5,000 accounts, 1,000 tickets, 40 quarantined events), enforcing BCT class ↔ DPD ↔ IFRS 9 stage ↔ provisioning consistency and a valid audit hash chain (`docs/test-data.md`).
+- **Scale & query performance (`0004_scale_indexes`):** SQL-aggregated portfolio and SLA summaries, `selectinload(Ticket.reports)` eliminating N+1 queries, and composite indexes on `customers`, `tickets`, and `reports`.
+- **Production deployment mode:** `docker-compose.prod.yml` (non-root, read-only root filesystems, resource limits, JSON logs, HMAC-signed audit chain, strict rate limits), plus `scripts/prod-setup.ps1`, `scripts/prod-up.ps1`, and `scripts/prod-setup.sh` with CSPRNG secret generation and atomic file writes.
+- **UI provider visibility:** header and report-card badges displaying the active AI provider and model (`Groq · qwen/qwen3.8-27b` vs `Mock (offline)`), plus `/health` reporting single-source version `1.0.0`, `llm_provider`, and `llm_model`.
+- **Documentation & release automation:** step-by-step production walkthrough (`docs/walkthrough.md`), release checklist (`docs/release-checklist.md`), Architecture Decision Records (`docs/decisions/0001–0009`), and GHCR + SPDX SBOM + provenance release workflow (`.github/workflows/release.yml`).
+
+### Security
+- **Three-layer prompt-injection defence:** Unicode/encoding normalisation (Layer 1), multilingual EN/FR/AR/Darija regex signatures (Layer 2), and heuristic scoring (Layer 3), quarantining attacks pre-LLM with HTTP 403 and an interactive **Payload Lab** (`/security`). Evaluated against a red-team corpus (zero false positives).
+- **Tamper-evident audit chain:** append-only SHA-256 hash-chained `audit_logs` with optional HMAC-SHA256 signing (`AUDIT_HMAC_KEY`) and verification endpoint (`GET /api/v1/audit/verify`).
+- **Authentication & session hardening:** Argon2id password hashing, JWT access tokens, rotating `HttpOnly; Secure; SameSite=Lax` refresh cookies, session listing / logout-all, account lockout after failed logins, and Redis-backed sliding-window rate limiting.
+- **Deterministic execution guardrails:** blocks out-of-policy approvals before execution (e.g. stage downgrades without credit committee, moratoriums > 12 months, low-confidence actions).
 
 ### Changed
-- **CI & security workflow optimization:** added `concurrency` cancellation for PRs, `dorny/paths-filter` path gating with an always-run `ci-ok` aggregate check, per-job `timeout-minutes`, `uv` / Next.js / Playwright Chromium / Docker BuildKit GHA caching, and fail-fast ordering so `e2e` and `docker` only run after `backend` and `frontend` pass.
-- **Groq LLM provider:** updated default `GROQ_MODEL` to `qwen/qwen3.8-27b`, respected `Retry-After` headers on HTTP 429/503, and failed fast on non-retryable 4xx errors without leaking credentials.
+- **CI & security workflows:** PR concurrency cancellation, path-filtered jobs with an always-run `ci-ok` aggregate check, per-job timeouts, and `uv` / Next.js / Playwright / Docker BuildKit caching.
 
 ### Fixed
-- **Blank `SECRET_KEY` login 500:** an empty or whitespace-only `SECRET_KEY=` (as shipped in `.env.example`) now falls back to the development default outside production; production still rejects the default or keys under 32 characters, and the CI Docker job copies `.env.example` to `.env`.
-- **Test suite isolation:** added `SENTINELS_ENV_FILE` override in `Settings` and disabled dotenv loading in `backend/tests/conftest.py`, preventing a developer's local `.env` (such as relaxed rate limits) from breaking rate-limit tests.
-
-## [1.1.0] - 2026-12-24
-
-### Added
-- **Distributed rate limiting & auth hardening:** Redis-backed atomic sliding-window rate limiter with automatic in-process fallback (`redis:7-alpine` in Docker Compose), `httpOnly` refresh-token rotation with reuse-detection family revocation, server-side logout and active-session management (`/api/v1/auth/sessions`), and 5-attempt / 15-minute account lockout (`423 Locked`).
-- **Three-layer AI security engine & Payload Lab:** expanded Layer 1 de-obfuscation (homoglyphs, zero-width/bidi, Base64/URL-safe Base64 with Arabic support, hex, ROT13, leetspeak), 86 multilingual signatures (English, French, Arabic script, Tunisian Darija), deterministic Layer 3 heuristic anomaly scorer, 149-sample baseline/holdout red-team benchmark gated in CI (`--check`), and the live **Payload Lab** tab on `/security` (`POST /api/v1/security/analyze-payload`, `GET /api/v1/security/engine-info`).
-- **Customer 360 & verifiable compliance exports:** `/customers` and `/customers/[id]` risk profiles with IFRS 9 stage/region/segment exposure charts, collateral coverage and derived DPD; verifiable audit exports (`GET /api/v1/audit/export` in JSON with `bundle_sha256` and formula-injection-safe CSV) and ticket compliance dossiers (`GET /api/v1/tickets/{id}/export` in JSON with `dossier_sha256` and CSP-hardened printable HTML).
-- **Admin user management & SLA tracking:** admin-only `/admin/users` CRUD, role edits, enable/disable, unlock and password reset (with session revocation and self-demotion guard), plus ticket SLA due dates (`0003_ticket_sla`), status badges (`on_track`, `at_risk`, `breached`, `met`), dashboard SLA summary, and `/tickets?sla=` filtering.
-- **Testing & repo hygiene:** concurrent load benchmark (`backend/scripts/load_test.py`), OpenAPI contract fuzzing fixes (NUL-byte URL 422, 32-bit ID bounds, shared error schemas), parallel Playwright E2E execution, and ADRs 0005–0009.
-
-### Fixed
-- Eliminated unauthenticated `/auth/refresh` 401 console errors on `/login` and `/dashboard`, bringing Lighthouse Best Practices to 100 across all audited pages.
-- Cleaned up `urllib` static-analysis warnings in `scripts/demo_scenarios.py` and `scripts/docker_smoke.py`.
-
-## [1.0.0] - 2026-12-12
-
-### Added
-- Enterprise backend layout (backend/src/sentinels) with FastAPI, SQLAlchemy 2, PostgreSQL and Alembic migrations.
-- Authentication (argon2 + JWT), role-based access control and per-department data scoping.
-- Layered prompt-injection defence (normalisation, 50 signatures, obfuscation heuristics, optional classifier), quarantine workflow and red-team evaluation.
-- Hash-chained, optionally HMAC-signed audit log with /api/v1/audit/verify.
-- Report state machine with human approval, rejection/re-analysis and edits.
-- Execution agents with deterministic policy guardrails.
-- Full routing matrix across 7 departments including Recouvrement; parallel agent execution.
-- Deterministic mock LLM provider for offline demos; Groq provider with schema-validated output.
-- Role-aware Next.js console with login, dashboards, review workflow, audit and security pages; light/dark themes.
-- Docker Compose stack, CI and security workflows, Dependabot, docs (architecture, threat model, API, ADRs).
-
-### Fixed
-- Broken run instructions, deprecated FastAPI/SQLAlchemy APIs, frontend build and lint errors, stray files and BOMs.
+- **Blank `SECRET_KEY` handling:** empty or whitespace-only `SECRET_KEY=` falls back to the development key outside production while production strictly requires a random key ≥ 32 characters and forbids wildcard CORS.
+- **Hermetic test isolation:** pytest suite ignores local `.env` and shell rate-limit/LLM overrides so tests pass reliably in any environment.

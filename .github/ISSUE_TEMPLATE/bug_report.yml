@@ -1,0 +1,42 @@
+name: Bug report
+description: Report an unexpected error, security issue (non-sensitive), or regression
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security vulnerabilities, please use GitHub's private **Report a vulnerability** advisory flow instead of opening a public issue (see `SECURITY.md`).
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start stack with ...
+        2. Sign in as ...
+        3. Submit / click ...
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Run mode
+      options:
+        - Production (docker-compose.prod.yml + Groq)
+        - Development (docker-compose.yml + Mock)
+        - Local (uvicorn + next dev)
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or output
+      description: Never paste real API keys, tokens, or secrets.
+      render: shell
