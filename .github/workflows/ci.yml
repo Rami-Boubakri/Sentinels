@@ -5,12 +5,53 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
 jobs:
-  backend:
+  changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      e2e: ${{ steps.filter.outputs.e2e }}
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'scripts/**'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+            e2e:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'scripts/**'
+              - '.github/workflows/ci.yml'
+            docker:
+              - 'backend/**'
+              - 'frontend/**'
+              - 'scripts/**'
+              - 'docker-compose.yml'
+              - '.env.example'
+              - '.github/workflows/ci.yml'
+
+  backend:
+    needs: [changes]
+    if: ${{ needs.changes.outputs.backend == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16-alpine
@@ -32,6 +73,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -41,7 +84,10 @@ jobs:
       - run: uv run python scripts/redteam_eval.py --check
 
   frontend:
+    needs: [changes]
+    if: ${{ needs.changes.outputs.frontend == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend
@@ -52,14 +98,25 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - uses: actions/cache@v4
+        with:
+          path: frontend/.next/cache
+          key: next-cache-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-${{ hashFiles('frontend/src/**') }}
+          restore-keys: |
+            next-cache-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm run build
 
   e2e:
-    needs: [backend, frontend]
+    needs: [changes, backend, frontend]
+    if: >-
+      ${{ always() && needs.changes.outputs.e2e == 'true' &&
+      (needs.backend.result == 'success' || needs.backend.result == 'skipped') &&
+      (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -83,11 +140,19 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - uses: actions/cache@v4
+        with:
+          path: frontend/.next/cache
+          key: next-cache-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-${{ hashFiles('frontend/src/**') }}
+          restore-keys: |
+            next-cache-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}-
       - name: Start backend (mock LLM)
         working-directory: backend
         run: |
@@ -104,18 +169,35 @@ jobs:
           npm run build
           nohup npx next start -p 3000 > ../frontend.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:3000/login > /dev/null && break; sleep 1; done
-      - name: Playwright e2e + axe
+      - name: Resolve Playwright version
+        id: pw
+        working-directory: frontend
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright Chromium
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Playwright Chromium
         working-directory: frontend
         run: |
-          npx playwright install --with-deps chromium
-          SCREENSHOT_DIR=../screenshots npx playwright test
+          npx playwright install-deps chromium
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install chromium
+          fi
+      - name: Playwright e2e + axe
+        working-directory: frontend
+        run: SCREENSHOT_DIR=../screenshots npx playwright test
       - name: Lighthouse (thresholds 90 for accessibility, best practices, SEO)
+        if: ${{ needs.changes.outputs.frontend == 'true' || github.ref == 'refs/heads/main' }}
         working-directory: frontend
         run: CHROME_PATH=$(node -e "console.log(require('playwright-core').chromium.executablePath())") node scripts/lighthouse.mjs
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: e2e-artifacts
+          retention-days: 7
           path: |
             backend.log
             frontend.log
@@ -124,19 +206,68 @@ jobs:
             frontend/lighthouse-results/
 
   docker:
+    needs: [changes, backend, frontend]
+    if: >-
+      ${{ always() && needs.changes.outputs.docker == 'true' &&
+      (needs.backend.result == 'success' || needs.backend.result == 'skipped') &&
+      (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: sentinels
     steps:
       - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build backend image (with GHA cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          load: true
+          tags: sentinels-backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Build frontend image (with GHA cache)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          load: true
+          tags: sentinels-frontend:latest
+          build-args: NEXT_PUBLIC_API_URL=http://localhost:8000
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
       - name: Create .env from the example (mirrors the README quick start)
         run: cp .env.example .env
-      - name: Build images and start the stack
-        run: docker compose up --build -d --wait --wait-timeout 300
+      - name: Start the stack
+        run: docker compose up --no-build -d --wait --wait-timeout 300
       - name: Smoke test (login + one scenario)
-        run: |
-          python3 scripts/docker_smoke.py
+        run: python3 scripts/docker_smoke.py
       - name: Logs on failure
         if: failure()
         run: docker compose logs
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  ci-ok:
+    needs: [changes, backend, frontend, e2e, docker]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all required CI jobs succeeded or were skipped
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+          DOCKER_RESULT: ${{ needs.docker.result }}
+        run: |
+          for pair in "changes:$CHANGES_RESULT" "backend:$BACKEND_RESULT" "frontend:$FRONTEND_RESULT" "e2e:$E2E_RESULT" "docker:$DOCKER_RESULT"; do
+            name="${pair%%:*}"
+            res="${pair#*:}"
+            echo "$name: $res"
+            if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
+              echo "::error::Job $name ended with status: $res"
+              exit 1
+            fi
+          done
