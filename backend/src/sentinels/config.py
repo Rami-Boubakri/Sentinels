@@ -78,6 +78,8 @@ class Settings(BaseSettings):
 
     # Seeding
     seed_demo_password: str = "Sentinels!Demo2026"  # noqa: S105
+    seed_profile: Literal["demo", "large", "stress"] = "demo"
+    seed_random_seed: int = 42
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -31,6 +31,8 @@ services:
       REDIS_URL: redis://redis:6379/0
       CORS_ORIGINS: http://localhost:3000
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      SEED_PROFILE: ${SEED_PROFILE:-demo}
+      SEED_RANDOM_SEED: ${SEED_RANDOM_SEED:-42}
     depends_on:
       db:
         condition: service_healthy
