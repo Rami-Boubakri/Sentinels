@@ -4,6 +4,20 @@ import os
 
 # Tests never read a developer's local .env (rate limits, Redis, secrets, etc.).
 os.environ["SENTINELS_ENV_FILE"] = ""
+for _var in (
+    "APP_ENV",
+    "SECRET_KEY",
+    "REDIS_URL",
+    "GROQ_API_KEY",
+    "GROQ_MODEL",
+    "SEED_PROFILE",
+    "SEED_RANDOM_SEED",
+    "RATE_LIMIT_LOGIN_PER_MINUTE",
+    "RATE_LIMIT_USER_PER_MINUTE",
+    "RATE_LIMIT_IP_PER_MINUTE",
+    "RATE_LIMIT_PAYLOAD_LAB_PER_MINUTE",
+):
+    os.environ.pop(_var, None)
 # Tests never reuse DATABASE_URL from the shell: they drop and recreate tables.
 os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://sentinels:sentinels@localhost:5432/sentinels_test"
@@ -17,12 +31,12 @@ os.environ["LOG_LEVEL"] = "WARNING"
 os.environ["SEED_DEMO_PASSWORD"] = "Test-Passw0rd!"
 os.environ["AUDIT_HMAC_KEY"] = "test-hmac-key"
 
-from collections.abc import Iterator
+from collections.abc import Iterator  # noqa: E402
 
-import pytest
-from fastapi.testclient import TestClient
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
-from sentinels.config import get_settings
+from sentinels.config import get_settings  # noqa: E402
 
 get_settings.cache_clear()
 

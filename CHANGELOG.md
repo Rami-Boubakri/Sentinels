@@ -1,10 +1,18 @@
 # Changelog
 
-## [1.1.1] - 2026-12-29
+## [1.2.0] - 2026-12-29
+
+### Added
+- **Deterministic synthetic test data profiles (`sentinels.seeds.synthetic`):** `demo` (7 fixed fixtures, default), `large` (+500 synthetic `SYN-*` Tunisian banking customers, 180 tickets across all 7 departments, 15 quarantined events), and `stress` (+5,000 synthetic customers, 1,000 tickets, 40 quarantined events). Supports `--profile` / `--seed` CLI flags and `SEED_PROFILE` / `SEED_RANDOM_SEED` in `.env` and Docker Compose. Enforces BCT Circular 91-24 / 2023-02 ↔ DPD ↔ IFRS 9 stage consistency, log-normal TND exposures, deliberate edge cases, and a valid SHA-256/HMAC audit hash chain. Documented in `docs/test-data.md`.
+- **Scale & query performance (`0004_scale_indexes`):** SQL-aggregated portfolio summaries in `GET /api/v1/customers`, per-page ticket-count scoping, `selectinload(Ticket.reports)` on `GET /api/v1/tickets` (eliminating N+1 queries), single-query SQL SLA & department aggregations on `GET /api/v1/dashboards/unified`, and database indexes on `customers`, `tickets`, and `reports`.
+
+### Changed
+- **CI & security workflow optimization:** added `concurrency` cancellation for PRs, `dorny/paths-filter` path gating with an always-run `ci-ok` aggregate check, per-job `timeout-minutes`, `uv` / Next.js / Playwright Chromium / Docker BuildKit GHA caching, and fail-fast ordering so `e2e` and `docker` only run after `backend` and `frontend` pass.
+- **Groq LLM provider:** updated default `GROQ_MODEL` to `qwen/qwen3.8-27b`, respected `Retry-After` headers on HTTP 429/503, and failed fast on non-retryable 4xx errors without leaking credentials.
 
 ### Fixed
-- Login (`POST /api/v1/auth/token`) returned 500 when the Docker stack was started from a `.env` copied from `.env.example`, because the empty `SECRET_KEY=` was used as the JWT signing key. A blank or whitespace-only `SECRET_KEY` now falls back to the development default outside production, production still refuses the default or short keys, and the API logs a warning while the development default is in use.
-- The CI Docker smoke job now copies `.env.example` to `.env` before `docker compose up`, so it exercises the same configuration as the README quick start.
+- **Blank `SECRET_KEY` login 500:** an empty or whitespace-only `SECRET_KEY=` (as shipped in `.env.example`) now falls back to the development default outside production; production still rejects the default or keys under 32 characters, and the CI Docker job copies `.env.example` to `.env`.
+- **Test suite isolation:** added `SENTINELS_ENV_FILE` override in `Settings` and disabled dotenv loading in `backend/tests/conftest.py`, preventing a developer's local `.env` (such as relaxed rate limits) from breaking rate-limit tests.
 
 ## [1.1.0] - 2026-12-24
 

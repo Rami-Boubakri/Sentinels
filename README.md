@@ -64,6 +64,8 @@ Tests use their own database (`TEST_DATABASE_URL`, default `sentinels_test`; the
 
 Smoke-test a running stack: `python3 scripts/docker_smoke.py`. Submit the five demo scenarios: `python3 scripts/demo_scenarios.py`.
 
+Synthetic scale profiles (`demo` default, `large` +500 customers, `stress` +5,000 customers): set `SEED_PROFILE=large` in `.env` before `docker compose up --build` (fresh volume) or run `uv run python -m sentinels.seeds --profile large --seed 42`. Details and benchmarks: [docs/test-data.md](docs/test-data.md).
+
 Load benchmark (20 concurrent users, 800 requests across `/health`, customers, tickets and the Payload Lab): `cd backend && uv run python scripts/load_test.py --users 20 --requests 800`. It prints success rate, throughput and p50/p95/p99 latency per endpoint.
 
 ## Architecture
@@ -78,11 +80,11 @@ Load benchmark (20 concurrent users, 800 requests across `/health`, customers, t
 - **Customer 360**: portfolio exposure by IFRS 9 stage, segment and region, collateral coverage, derived DPD, and per-customer dossiers linking tickets, department reports and execution actions.
 - **Console** (Next.js 16): login, role-aware navigation, unified and per-department dashboards, ticket review with live SSE updates, customer 360 risk profiles and portfolio analytics, audit trail with chain verification and verifiable JSON/CSV exports, ticket compliance dossiers (JSON and printable HTML), quarantine triage, red-team Payload Lab, admin user management (`/admin/users`: create users, change roles, enable/disable, unlock and reset passwords), SLA badges and filters on dashboards and tickets, light/dark themes, idle timeout, CSP and security headers.
 
-Details: [architecture](docs/architecture.md) · [threat model](docs/threat-model.md) · [API](docs/api.md) · [decisions](docs/decisions/).
+Details: [architecture](docs/architecture.md) · [threat model](docs/threat-model.md) · [API](docs/api.md) · [test data](docs/test-data.md) · [decisions](docs/decisions/).
 
 ## Security controls
 
-Mapped to OWASP LLM Top 10, MITRE ATLAS and STRIDE in [docs/threat-model.md](docs/threat-model.md). CI runs ruff, mypy, pytest (Postgres service, 251 tests at 93% coverage), the red-team `--check` gate, frontend lint/typecheck/build, parallel Playwright + axe-core E2E, Lighthouse, and a Docker Compose smoke test; the security workflow runs bandit, pip-audit, npm audit, gitleaks and CodeQL.
+Mapped to OWASP LLM Top 10, MITRE ATLAS and STRIDE in [docs/threat-model.md](docs/threat-model.md). CI runs ruff, mypy, pytest (Postgres service, 283 tests at 93% coverage), the red-team `--check` gate, frontend lint/typecheck/build, parallel Playwright + axe-core E2E, Lighthouse, and a Docker Compose smoke test; the security workflow runs bandit, pip-audit, npm audit, gitleaks and CodeQL.
 
 ## Red-team metrics
 
