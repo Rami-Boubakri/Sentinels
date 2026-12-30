@@ -175,24 +175,25 @@ jobs:
         working-directory: frontend
         run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright Chromium
-        id: pw-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - name: Install Playwright Chromium
         working-directory: frontend
-        timeout-minutes: 8
-        # apt mirrors on hosted runners occasionally stall; bound each attempt and retry.
+        timeout-minutes: 12
+        # Hosted runners already ship Chromium's shared libraries, so apt is only a
+        # fallback for when the browser cannot start. Never kill apt mid-run: the
+        # orphaned process keeps the dpkg lock and every retry then fails.
         run: |
-          for attempt in 1 2 3; do
-            if timeout 150 npx playwright install-deps chromium; then break; fi
-            if [ "$attempt" = 3 ]; then echo "::error::playwright install-deps failed after 3 attempts"; exit 1; fi
-            echo "::warning::install-deps attempt $attempt failed or stalled; retrying"
-            sleep 5
-          done
-          if [ "${{ steps.pw-cache.outputs.cache-hit }}" != "true" ]; then
-            npx playwright install chromium
+          npx playwright install chromium
+          check='require("@playwright/test").chromium.launch().then((b) => b.close()).catch((e) => { console.error(e.message); process.exit(1); })'
+          if node -e "$check"; then
+            echo "Chromium starts; no system packages needed."
+          else
+            echo "::warning::Chromium could not start; installing system packages"
+            npx playwright install-deps chromium
+            node -e "$check"
           fi
       - name: Playwright e2e + axe
         working-directory: frontend

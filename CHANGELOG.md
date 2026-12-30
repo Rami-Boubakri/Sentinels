@@ -3,6 +3,11 @@
 All notable changes to Sentinels are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **License:** switched from MIT to PolyForm Noncommercial 1.0.0 for future releases; README rewritten. v1.0.0 and earlier versions remain under the MIT License.
+
 ## [1.0.0] - 2026-12-29
 
 First public release of **Sentinels** — a multi-agent NPL (non-performing loan) early-warning and credit-risk decision-support platform built for the Tunisian banking context (BCT Circular 91-24 / 2023-02 and IFRS 9).

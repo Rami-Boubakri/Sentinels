@@ -96,7 +96,7 @@ jobs:
             org.opencontainers.image.title=Sentinels ${{ matrix.component }}
             org.opencontainers.image.description=Multi-agent NPL early-warning and credit-risk decision support
             org.opencontainers.image.source=https://github.com/Rami-Boubakri/Sentinels
-            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.licenses=PolyForm-Noncommercial-1.0.0
       - uses: docker/build-push-action@v6
         id: push
         with:
